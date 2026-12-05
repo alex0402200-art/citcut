@@ -1,0 +1,716 @@
+package com.contoh.vidioeditor
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.RectF
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import android.util.LruCache
+import android.view.MotionEvent
+import android.view.ScaleGestureDetector
+import android.view.VelocityTracker
+import android.view.View
+import android.widget.OverScroller
+import java.util.concurrent.Executors
+import kotlin.math.abs
+
+/**
+ * Timeline ala CapCut. Garis putih posisi tetap di tengah, yang bergeser adalah videonya.
+ * Geser dengan satu jari (bisa diluncurkan), cubit dengan dua jari untuk zoom,
+ * ketuk sebuah bagian untuk memilihnya, lalu tarik pegangan putih di ujung awal atau akhir untuk memotong.
+ */
+class TrimBar(ctx: Context) : View(ctx) {
+    var durationMs = 1L
+        set(v) {
+            field = maxOf(v, 1L)
+            positionMs = positionMs.coerceIn(0L, field)
+            invalidate()
+        }
+    var positionMs = 0L
+    var audioLabel = "Suara asli"
+        set(v) {
+            field = v
+            invalidate()
+        }
+
+    /** Bagian video yang dipakai: pasangan [awal, akhir] dalam milidetik. */
+    var segs: List<LongArray> = emptyList()
+    var selIdx = -1
+
+    var onSeek: ((Long) -> Unit)? = null
+    var onSelect: ((Int) -> Unit)? = null
+    var onAudioTap: (() -> Unit)? = null
+    /** Tombol speaker di jalur suara asli. */
+    var onMuteTap: (() -> Unit)? = null
+    var muted = false
+        set(v) {
+            field = v
+            invalidate()
+        }
+    private var audioTopY = 0f
+    private var audioBotY = 0f
+    var onTrimStart: (() -> Unit)? = null
+
+    /** (indeks bagian, awal baru, akhir baru, 1 = ujung awal / 2 = ujung akhir) */
+    var onTrim: ((Int, Long, Long, Int) -> Unit)? = null
+    var onTrimEnd: (() -> Unit)? = null
+
+    /** Satu jalur audio tambahan. Waktunya waktu video asli. [fixed] = tidak bisa digeser. */
+    class Track(val start: Long, val end: Long, val label: String, val color: Int, val fixed: Boolean)
+
+    var tracks: List<Track> = emptyList()
+        set(v) {
+            field = v
+            laneScroll = laneScroll.coerceIn(0f, maxScroll())
+            invalidate()
+        }
+    var selTrack = -1
+        set(v) {
+            val changed = v != field
+            field = v
+            if (changed) showLane(v)
+            invalidate()
+        }
+
+    /** Tinggi garis waktu di layar. Jalur yang tidak muat bisa digulung ke atas dan bawah. */
+    var viewHeight = 0
+        set(v) {
+            field = v
+            requestLayout()
+        }
+    private var laneScroll = 0f
+    private var startScroll = 0f
+    private var downY = 0f
+
+    /** Jalur audio diketuk (-1 = ketuk tempat kosong di area jalur). */
+    var onTrackTap: ((Int) -> Unit)? = null
+    var onTrackMove: ((Int, Long) -> Unit)? = null
+    /** Ujung jalur ditarik: (nomor jalur, 1 = ujung awal / 2 = ujung akhir, waktu baru). */
+    var onTrackTrim: ((Int, Int, Long) -> Unit)? = null
+    var onTrackDragEnd: (() -> Unit)? = null
+
+    /** Tombol bulat di sambungan antar klip. joins[i] = sambungan klip i dan i+1 sudah punya transisi. */
+    var joins: BooleanArray = BooleanArray(0)
+        set(v) {
+            field = v
+            invalidate()
+        }
+    var onJoinTap: ((Int) -> Unit)? = null
+
+    private val dp = resources.displayMetrics.density
+    private var pps = 6f * dp // piksel per detik
+    private val minPps = 0.12f * dp
+    private val maxPps = 60f * dp
+    private val rulerH = 18f * dp
+    private val trackH = 40f * dp
+    private val gap = 4f * dp
+    private val audioH = 18f * dp
+    private val baseH = rulerH + trackH + gap + audioH + 8f * dp
+    private val laneH = 28f * dp
+    private val laneGap = 4f * dp
+    private val tileW = 40f * dp
+    private val handleW = 14f * dp
+    private val slop = 8f * dp
+
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val rulerTxt = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 9f * dp
+        color = Color.parseColor("#9AA5B1")
+    }
+    private val labelTxt = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 10f * dp
+        color = Color.WHITE
+    }
+
+    // gambar kecil video
+    private val cache = LruCache<Long, Bitmap>(80)
+    private val pending = HashSet<Long>()
+    private val failed = HashSet<Long>()
+    private val exec = Executors.newSingleThreadExecutor()
+    @Volatile private var retrievers: List<MediaMetadataRetriever?> = emptyList()
+    /** Awal tiap klip di sumbu waktu gabungan (ms). */
+    @Volatile private var clipStarts = longArrayOf(0L)
+    private var thumbW = 160
+    private var thumbH = 120
+    private var gen = 0
+
+    @Volatile
+    private var wanted: Set<Long> = emptySet()
+
+    // sentuhan
+    private val noneM = 0
+    private val panM = 1
+    private val startM = 2
+    private val endM = 3
+    private val moveM = 4
+    private val laneStartM = 5
+    private val laneEndM = 6
+    private val scrollM = 7
+    private var mode = noneM
+    private var downX = 0f
+    private var startPos = 0L
+    private var grabOff = 0L
+    private var moved = false
+    private var pinching = false
+    private var vt: VelocityTracker? = null
+    private val scroller = OverScroller(ctx)
+
+    private val scaler = ScaleGestureDetector(ctx, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+        override fun onScale(d: ScaleGestureDetector): Boolean {
+            pps = (pps * d.scaleFactor).coerceIn(minPps, maxPps)
+            invalidate()
+            return true
+        }
+    })
+
+    override fun onMeasure(w: Int, h: Int) {
+        val total = if (viewHeight > 0) viewHeight else baseH.toInt()
+        setMeasuredDimension(MeasureSpec.getSize(w), total)
+    }
+
+    private fun vx(ms: Long): Float = width / 2f + (ms - positionMs) / 1000f * pps
+
+    private fun timeAt(viewX: Float): Long =
+        positionMs + ((viewX - width / 2f) / pps * 1000f).toLong()
+
+    /** Batas atas area jalur tambahan. */
+    private fun laneArea(): Float = rulerH + trackH + gap + audioH + laneGap / 2f
+
+    private fun laneTop(i: Int): Float = laneArea() + laneGap / 2f + i * (laneH + laneGap) - laneScroll
+
+    private fun maxScroll(): Float =
+        maxOf(0f, tracks.size * (laneH + laneGap) - (height - laneArea() - 4f * dp))
+
+    private fun showLane(i: Int) {
+        if (i !in tracks.indices || height <= 0) return
+        val top = i * (laneH + laneGap)
+        val room = height - laneArea() - 4f * dp
+        if (top < laneScroll) laneScroll = top
+        else if (top + laneH + laneGap > laneScroll + room) laneScroll = top + laneH + laneGap - room
+        laneScroll = laneScroll.coerceIn(0f, maxScroll())
+    }
+
+    /** Nomor jalur di ketinggian [y], atau -1. */
+    private fun laneAt(y: Float): Int {
+        if (tracks.isEmpty() || y < laneArea()) return -1
+        val pos = y - laneArea() + laneScroll
+        val i = (pos / (laneH + laneGap)).toInt()
+        return if (i in tracks.indices) i else -1
+    }
+
+    /** Nomor sambungan klip yang kena sentuhan (0 = antara klip 1 dan 2), atau -1. */
+    private fun joinHit(x: Float, y: Float): Int {
+        if (y > rulerH + trackH + 4f * dp || y < 0f) return -1
+        val starts = clipStarts
+        for (k in 1 until starts.size) {
+            if (abs(x - vx(starts[k])) <= 18f * dp) return k - 1
+        }
+        return -1
+    }
+
+    private fun onBlock(i: Int, x: Float): Boolean =
+        x >= vx(tracks[i].start) - 8f * dp && x <= maxOf(vx(tracks[i].end), vx(tracks[i].start) + 6f * dp) + 8f * dp
+
+    fun setSegments(list: List<LongArray>, sel: Int) {
+        segs = list.map { longArrayOf(it[0], it[1]) }
+        selIdx = sel
+        invalidate()
+    }
+
+    fun setPos(ms: Long) {
+        positionMs = ms.coerceIn(0L, durationMs)
+        invalidate()
+    }
+
+    fun setClipStarts(starts: LongArray) {
+        clipStarts = starts
+    }
+
+    fun setSource(ctx: Context, uris: List<Uri>) {
+        gen++
+        val g = gen
+        cache.evictAll()
+        pending.clear()
+        failed.clear()
+        invalidate()
+        exec.execute {
+            val list = ArrayList<MediaMetadataRetriever?>()
+            try {
+                for (old in retrievers) {
+                    try {
+                        old?.release()
+                    } catch (_: Exception) {
+                    }
+                }
+                for ((n, uri) in uris.withIndex()) {
+                    val r = try {
+                        MediaMetadataRetriever().also { it.setDataSource(ctx, uri) }
+                    } catch (e: Exception) {
+                        null
+                    }
+                    list.add(r)
+                    if (n == 0 && r != null) {
+                        var w = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toInt() ?: 16
+                        var h = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toInt() ?: 9
+                        val rot = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toInt() ?: 0
+                        if (rot == 90 || rot == 270) {
+                            val t = w
+                            w = h
+                            h = t
+                        }
+                        val th = 100
+                        thumbH = th
+                        thumbW = maxOf(1, w * th / maxOf(h, 1))
+                    }
+                }
+            } catch (e: Exception) {
+            }
+            retrievers = list
+            post { if (g == gen) invalidate() }
+        }
+    }
+
+    fun release() {
+        exec.execute {
+            for (r in retrievers) {
+                try {
+                    r?.release()
+                } catch (e: Exception) {
+                }
+            }
+            retrievers = emptyList()
+        }
+        exec.shutdown()
+    }
+
+    private fun request(key: Long) {
+        if (key in pending || key in failed) return
+        pending.add(key)
+        val g = gen
+        exec.execute {
+            var b: Bitmap? = null
+            val starts = clipStarts
+            var ci = 0
+            for (k in starts.indices) if (starts[k] <= key * 1000L) ci = k
+            val r = retrievers.getOrNull(ci)
+            if (r != null && key in wanted) {
+                try {
+                    b = r.getScaledFrameAtTime(
+                        (key * 1000L - starts[ci]).coerceAtLeast(0L) * 1000L,
+                        MediaMetadataRetriever.OPTION_CLOSEST_SYNC, thumbW, thumbH
+                    )
+                } catch (e: Exception) {
+                }
+            }
+            val skipped = r != null && key !in wanted
+            post {
+                if (g == gen) {
+                    pending.remove(key)
+                    if (b != null) {
+                        cache.put(key, b)
+                        invalidate()
+                    } else if (!skipped) {
+                        failed.add(key)
+                    }
+                    if (skipped) invalidate()
+                }
+            }
+        }
+    }
+
+    private fun fmt(ms: Long): String {
+        val s = ms / 1000
+        val h = s / 3600
+        val m = (s % 3600) / 60
+        val sec = s % 60
+        return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%02d:%02d".format(m, sec)
+    }
+
+    private fun drawRuler(c: Canvas) {
+        val steps = longArrayOf(1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600)
+        var step = steps.last()
+        for (s in steps) {
+            if (s * pps >= 64f * dp) {
+                step = s
+                break
+            }
+        }
+        val halfSec = width / 2f / pps
+        val leftSec = positionMs / 1000f - halfSec
+        val rightSec = positionMs / 1000f + halfSec
+        var t = maxOf(0L, (leftSec / step).toLong() - 1) * step
+        paint.style = Paint.Style.FILL
+        while (t <= rightSec + step && t <= durationMs / 1000L + step) {
+            val x = vx(t * 1000L)
+            paint.color = Color.parseColor("#5C6772")
+            c.drawRect(x, rulerH - 6f * dp, x + dp, rulerH - 1f * dp, paint)
+            c.drawText(fmt(t * 1000L), x + 3f * dp, 11f * dp, rulerTxt)
+            c.drawCircle(x + step * pps / 2f, rulerH - 3.5f * dp, dp * 0.8f, paint)
+            t += step
+        }
+    }
+
+    override fun onDraw(c: Canvas) {
+        val w = width.toFloat()
+        val trackTop = rulerH
+        val trackBot = rulerH + trackH
+        val aTop = trackBot + gap
+        val aBot = aTop + audioH
+        audioTopY = aTop
+        audioBotY = aBot
+        val posPx = positionMs / 1000f * pps
+
+        drawRuler(c)
+
+        // jalur dasar seluruh video (bagian yang dihapus tampak kosong)
+        paint.style = Paint.Style.FILL
+        paint.color = Color.parseColor("#1A222B")
+        c.drawRoundRect(RectF(vx(0L), trackTop, vx(durationMs), trackBot), 5f * dp, 5f * dp, paint)
+
+        val want = HashSet<Long>()
+        val firstTile = ((posPx - w / 2f) / tileW).toInt().coerceAtLeast(0)
+        val lastTile = ((posPx + w / 2f) / tileW).toInt()
+
+        for ((i, sg) in segs.withIndex()) {
+            val l = vx(sg[0])
+            val r = vx(sg[1])
+            if (r < -handleW || l > w + handleW) continue
+
+            // gambar kecil, dipotong sesuai bagian
+            c.save()
+            c.clipRect(l, trackTop, r, trackBot)
+            val segStartPx = sg[0] / 1000f * pps
+            val segEndPx = sg[1] / 1000f * pps
+            val tFrom = maxOf(firstTile, (segStartPx / tileW).toInt())
+            val tTo = minOf(lastTile, (segEndPx / tileW).toInt())
+            for (idx in tFrom..tTo) {
+                val left = w / 2f + (idx * tileW - posPx)
+                val sec = (idx + 0.5f) * tileW / pps
+                val key = sec.toLong().coerceAtMost(maxOf(0L, durationMs / 1000L - 1L))
+                want.add(key)
+                val b = cache.get(key)
+                if (b != null) {
+                    val bw = b.width
+                    val bh = b.height
+                    val ta = tileW / trackH
+                    val ba = bw.toFloat() / bh
+                    val src = if (ba > ta) {
+                        val nw = (bh * ta).toInt().coerceIn(1, bw)
+                        Rect((bw - nw) / 2, 0, (bw - nw) / 2 + nw, bh)
+                    } else {
+                        val nh = (bw / ta).toInt().coerceIn(1, bh)
+                        Rect(0, (bh - nh) / 2, bw, (bh - nh) / 2 + nh)
+                    }
+                    c.drawBitmap(b, src, RectF(left, trackTop, left + tileW, trackBot), null)
+                } else {
+                    request(key)
+                }
+            }
+            c.restore()
+
+            // garis pemisah di titik potong yang bersambung
+            if (i > 0 && segs[i - 1][1] == sg[0]) {
+                paint.color = Color.parseColor("#0E0E10")
+                c.drawRect(l - 1.5f * dp, trackTop, l + 1.5f * dp, aBot, paint)
+            }
+
+            // jalur suara
+            paint.style = Paint.Style.FILL
+            paint.color = Color.parseColor("#1B3A57")
+            c.drawRoundRect(RectF(l, aTop, r, aBot), 5f * dp, 5f * dp, paint)
+            c.save()
+            c.clipRect(l, aTop, r, aBot)
+            c.drawText(
+                "♪ $audioLabel", maxOf(l, 0f) + 6f * dp,
+                aTop + audioH / 2f + labelTxt.textSize * 0.35f, labelTxt
+            )
+            c.restore()
+            if (i == 0) {
+                // tombol senyapkan, tetap di kiri layar
+                val chip = RectF(4f * dp, aTop, 4f * dp + 44f * dp, aBot)
+                paint.style = Paint.Style.FILL
+                paint.color = if (muted) Color.parseColor("#7A2A2A") else Color.parseColor("#0F2438")
+                c.drawRoundRect(chip, 5f * dp, 5f * dp, paint)
+                c.drawText(if (muted) "Bisu" else "Suara", chip.left + 5f * dp, aTop + audioH / 2f + labelTxt.textSize * 0.35f, labelTxt)
+            }
+
+            // bingkai dan pegangan awal / akhir untuk bagian yang dipilih
+            if (i == selIdx) {
+                paint.style = Paint.Style.FILL
+                paint.color = Color.WHITE
+                c.drawRect(l, trackTop - 2f * dp, r, trackTop, paint)
+                c.drawRect(l, trackBot, r, trackBot + 2f * dp, paint)
+                c.drawRoundRect(
+                    RectF(l - handleW, trackTop - 2f * dp, l, trackBot + 2f * dp), 5f * dp, 5f * dp, paint
+                )
+                c.drawRoundRect(
+                    RectF(r, trackTop - 2f * dp, r + handleW, trackBot + 2f * dp), 5f * dp, 5f * dp, paint
+                )
+                paint.color = Color.parseColor("#3A434D")
+                val midY = (trackTop + trackBot) / 2f
+                c.drawRect(l - handleW / 2f - dp, midY - 7f * dp, l - handleW / 2f + dp, midY + 7f * dp, paint)
+                c.drawRect(r + handleW / 2f - dp, midY - 7f * dp, r + handleW / 2f + dp, midY + 7f * dp, paint)
+            }
+        }
+        wanted = want
+
+        // tombol transisi di tiap sambungan klip
+        val starts = clipStarts
+        for (k in 1 until starts.size) {
+            val cx = vx(starts[k])
+            if (cx < -14f * dp || cx > w + 14f * dp) continue
+            val cy = (trackTop + trackBot) / 2f
+            val on = (k - 1) < joins.size && joins[k - 1]
+            paint.style = Paint.Style.FILL
+            paint.color = if (on) Color.parseColor("#00C2FF") else Color.WHITE
+            c.drawCircle(cx, cy, 12f * dp, paint)
+            paint.style = Paint.Style.STROKE
+            paint.color = Color.parseColor("#0E0E10")
+            paint.strokeWidth = 1.6f * dp
+            paint.strokeCap = Paint.Cap.ROUND
+            val a = 5f * dp
+            c.drawLine(cx - a, cy - 2.5f * dp, cx + a, cy - 2.5f * dp, paint)
+            c.drawLine(cx + a, cy - 2.5f * dp, cx + a - 2.5f * dp, cy - 5f * dp, paint)
+            c.drawLine(cx + a, cy - 2.5f * dp, cx + a - 2.5f * dp, cy, paint)
+            c.drawLine(cx + a, cy + 2.5f * dp, cx - a, cy + 2.5f * dp, paint)
+            c.drawLine(cx - a, cy + 2.5f * dp, cx - a + 2.5f * dp, cy, paint)
+            c.drawLine(cx - a, cy + 2.5f * dp, cx - a + 2.5f * dp, cy + 5f * dp, paint)
+            paint.style = Paint.Style.FILL
+        }
+
+        // jalur lapisan dan audio tambahan
+        c.save()
+        c.clipRect(0f, laneArea(), w, height.toFloat())
+        for ((i, tr) in tracks.withIndex()) {
+            val l = vx(tr.start)
+            val r = maxOf(vx(tr.end), l + 6f * dp)
+            val top = laneTop(i)
+            if (r < -handleW || l > w + handleW || top > height || top + laneH < laneArea()) continue
+            paint.style = Paint.Style.FILL
+            paint.color = tr.color
+            c.drawRoundRect(RectF(l, top, r, top + laneH), 5f * dp, 5f * dp, paint)
+            c.save()
+            c.clipRect(l, top, r, top + laneH)
+            c.drawText(tr.label, maxOf(l, 0f) + 6f * dp, top + laneH / 2f + labelTxt.textSize * 0.35f, labelTxt)
+            c.restore()
+            if (i == selTrack) {
+                paint.color = Color.WHITE
+                c.drawRect(l, top, r, top + 2f * dp, paint)
+                c.drawRect(l, top + laneH - 2f * dp, r, top + laneH, paint)
+                if (!tr.fixed) {
+                    // pegangan untuk menarik ujung awal dan akhir
+                    c.drawRoundRect(RectF(l - handleW, top, l, top + laneH), 4f * dp, 4f * dp, paint)
+                    c.drawRoundRect(RectF(r, top, r + handleW, top + laneH), 4f * dp, 4f * dp, paint)
+                    paint.color = Color.parseColor("#3A434D")
+                    val mid = top + laneH / 2f
+                    c.drawRect(l - handleW / 2f - dp, mid - 6f * dp, l - handleW / 2f + dp, mid + 6f * dp, paint)
+                    c.drawRect(r + handleW / 2f - dp, mid - 6f * dp, r + handleW / 2f + dp, mid + 6f * dp, paint)
+                }
+            }
+        }
+        c.restore()
+
+        // garis putih posisi, tetap di tengah
+        val px = w / 2f
+        paint.style = Paint.Style.FILL
+        paint.color = Color.WHITE
+        c.drawRect(px - dp, 1f * dp, px + dp, height - 1f * dp, paint)
+        c.drawCircle(px, 3f * dp, 3.5f * dp, paint)
+    }
+
+    override fun computeScroll() {
+        if (scroller.computeScrollOffset()) {
+            positionMs = (scroller.currX / pps * 1000f).toLong().coerceIn(0L, durationMs)
+            onSeek?.invoke(positionMs)
+            invalidate()
+            postInvalidateOnAnimation()
+        }
+    }
+
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        scaler.onTouchEvent(e)
+        if (scaler.isInProgress || e.pointerCount > 1) {
+            pinching = true
+            mode = noneM
+            parent?.requestDisallowInterceptTouchEvent(true)
+            return true
+        }
+        val minLen = 300L
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                parent?.requestDisallowInterceptTouchEvent(true)
+                scroller.abortAnimation()
+                vt?.recycle()
+                vt = VelocityTracker.obtain()
+                vt?.addMovement(e)
+                downX = e.x
+                startPos = positionMs
+                moved = false
+                pinching = false
+                mode = panM
+
+                // pegangan ujung awal / akhir dari bagian yang dipilih
+                if (selIdx in segs.indices && e.y < rulerH + trackH + 6f * dp) {
+                    val sg = segs[selIdx]
+                    val hl = vx(sg[0]) - handleW / 2f
+                    val hr = vx(sg[1]) + handleW / 2f
+                    val reach = 22f * dp
+                    val dl = abs(e.x - hl)
+                    val dr = abs(e.x - hr)
+                    if (dl <= dr && dl < reach) {
+                        mode = startM
+                        grabOff = timeAt(e.x) - sg[0]
+                        onTrimStart?.invoke()
+                    } else if (dr < dl && dr < reach) {
+                        mode = endM
+                        grabOff = timeAt(e.x) - sg[1]
+                        onTrimStart?.invoke()
+                    }
+                }
+                // jalur yang sudah dipilih bisa digeser dan ditarik ujungnya
+                downY = e.y
+                startScroll = laneScroll
+                val lane = laneAt(e.y)
+                if (lane >= 0 && lane == selTrack && !tracks[lane].fixed) {
+                    val tr = tracks[lane]
+                    val hl = vx(tr.start) - handleW / 2f
+                    val hr = maxOf(vx(tr.end), vx(tr.start) + 6f * dp) + handleW / 2f
+                    val reach = 18f * dp
+                    val dl = abs(e.x - hl)
+                    val dr = abs(e.x - hr)
+                    if (dl <= dr && dl < reach) {
+                        mode = laneStartM
+                        grabOff = timeAt(e.x) - tr.start
+                    } else if (dr < dl && dr < reach) {
+                        mode = laneEndM
+                        grabOff = timeAt(e.x) - tr.end
+                    } else if (onBlock(lane, e.x)) {
+                        mode = moveM
+                        grabOff = timeAt(e.x) - tr.start
+                    }
+                }
+                return true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (pinching) return true
+                vt?.addMovement(e)
+                // geser tegak di area jalur = menggulung daftar jalur
+                if (!moved && (mode == panM || mode == moveM) && downY >= laneArea() && maxScroll() > 0f &&
+                    abs(e.y - downY) > slop && abs(e.y - downY) > abs(e.x - downX)
+                ) {
+                    mode = scrollM
+                    moved = true
+                }
+                when (mode) {
+                    scrollM -> {
+                        laneScroll = (startScroll - (e.y - downY)).coerceIn(0f, maxScroll())
+                        invalidate()
+                    }
+                    laneStartM, laneEndM -> {
+                        if (!moved && abs(e.x - downX) > slop / 2f) moved = true
+                        if (moved && selTrack in tracks.indices) {
+                            val which = if (mode == laneStartM) 1 else 2
+                            onTrackTrim?.invoke(selTrack, which, (timeAt(e.x) - grabOff).coerceIn(0L, durationMs))
+                        }
+                    }
+                    startM -> {
+                        val sg = segs[selIdx]
+                        val minS = if (selIdx > 0) segs[selIdx - 1][1] else 0L
+                        val ns = (timeAt(e.x) - grabOff).coerceIn(minS, sg[1] - minLen)
+                        segs[selIdx][0] = ns
+                        onTrim?.invoke(selIdx, ns, sg[1], 1)
+                        invalidate()
+                    }
+                    endM -> {
+                        val sg = segs[selIdx]
+                        val maxE = if (selIdx < segs.size - 1) segs[selIdx + 1][0] else durationMs
+                        val ne = (timeAt(e.x) - grabOff).coerceIn(sg[0] + minLen, maxE)
+                        segs[selIdx][1] = ne
+                        onTrim?.invoke(selIdx, sg[0], ne, 2)
+                        invalidate()
+                    }
+                    moveM -> {
+                        if (!moved && abs(e.x - downX) > slop) moved = true
+                        if (moved && selTrack in tracks.indices) {
+                            val ns = (timeAt(e.x) - grabOff).coerceIn(0L, maxOf(durationMs - 300L, 0L))
+                            onTrackMove?.invoke(selTrack, ns)
+                        }
+                    }
+                    panM -> {
+                        if (!moved && abs(e.x - downX) > slop) moved = true
+                        if (moved) {
+                            positionMs = (startPos - (e.x - downX) / pps * 1000f).toLong()
+                                .coerceIn(0L, durationMs)
+                            onSeek?.invoke(positionMs)
+                            invalidate()
+                        }
+                    }
+                }
+                return true
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                val wasPinch = pinching
+                val m = mode
+                pinching = false
+                mode = noneM
+                parent?.requestDisallowInterceptTouchEvent(false)
+                if (m == startM || m == endM) {
+                    onTrimEnd?.invoke()
+                } else if (m == moveM || m == laneStartM || m == laneEndM) {
+                    if (moved) onTrackDragEnd?.invoke()
+                    else if (!wasPinch && e.actionMasked == MotionEvent.ACTION_UP) onTrackTap?.invoke(selTrack)
+                } else if (m == scrollM) {
+                    invalidate()
+                } else if (!wasPinch && e.actionMasked == MotionEvent.ACTION_UP) {
+                    val jh = if (moved) -1 else joinHit(e.x, e.y)
+                    if (jh >= 0) {
+                        onJoinTap?.invoke(jh)
+                    } else if (!moved && tracks.isNotEmpty() && e.y >= laneArea()) {
+                        val lane = laneAt(e.y)
+                        selTrack = if (lane >= 0 && onBlock(lane, e.x)) lane else -1
+                        onTrackTap?.invoke(selTrack)
+                        invalidate()
+                    } else if (!moved && e.y >= audioTopY - 4f * dp && e.y <= audioBotY + 1.5f * dp && e.x < 52f * dp) {
+                        onMuteTap?.invoke()
+                    } else if (!moved && e.y >= audioTopY - 4f * dp && e.y <= audioBotY + 1.5f * dp) {
+                        // ketuk jalur suara: buka daftar audio
+                        onAudioTap?.invoke()
+                    } else if (!moved) {
+                        // ketuk: pilih bagian video di bawah jari
+                        val t = timeAt(e.x)
+                        var idx = -1
+                        for ((i, sg) in segs.withIndex()) {
+                            if (t >= sg[0] && t < sg[1]) {
+                                idx = i
+                                break
+                            }
+                        }
+                        selIdx = idx
+                        onSelect?.invoke(idx)
+                        invalidate()
+                    } else {
+                        vt?.let {
+                            it.addMovement(e)
+                            it.computeCurrentVelocity(1000)
+                            val v = -it.xVelocity
+                            if (abs(v) > 600f) {
+                                val startPx = (positionMs / 1000f * pps).toInt()
+                                val maxPx = (durationMs / 1000f * pps).toInt()
+                                scroller.fling(startPx, 0, v.toInt(), 0, 0, maxPx, 0, 0)
+                                postInvalidateOnAnimation()
+                            }
+                        }
+                    }
+                }
+                vt?.recycle()
+                vt = null
+                return true
+            }
+        }
+        return super.onTouchEvent(e)
+    }
+}
