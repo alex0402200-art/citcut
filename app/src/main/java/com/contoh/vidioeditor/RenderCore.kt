@@ -330,6 +330,7 @@ internal class RenderCore(private val ctx: Context) {
      * salinan audio. Mengembalikan daftar potongan hasil per [seg] milidetik.
      */
     fun prepare(v: Uri, seg: Long, segS: LongArray?, segE: LongArray?, segP: LongArray?): List<List<LongArray>> {
+        video = v
         val lays = pendLays
         val layUris = pendUris
         val audList = pendAuds
