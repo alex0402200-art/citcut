@@ -93,6 +93,6 @@ class EditorState {
 }
 
 /** Satu video di daftar klip. Semua waktu di editor memakai sumbu gabungan semua klip. */
-internal class EditClip(val uri: Uri, var dur: Long)
+class EditClip(val uri: Uri, var dur: Long)
 
 internal class PickRow(val icon: Int, val label: String)

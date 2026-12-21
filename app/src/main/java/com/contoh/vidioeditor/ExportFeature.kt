@@ -304,8 +304,8 @@ internal fun MainActivity.updateLoading(t: String, p: Int, m: Int, fin: Boolean)
 
 /** Sebelum ekspor pertama: minta izin 'tanpa pembatasan baterai' supaya proses tidak mati saat pindah ke Home. */
 internal fun MainActivity.begin() {
-    val pm = getSystemService(POWER_SERVICE) as PowerManager
-    val sp = getSharedPreferences("citcut_misc", MODE_PRIVATE)
+    val pm = getSystemService(android.content.Context.POWER_SERVICE) as PowerManager
+    val sp = getSharedPreferences("citcut_misc", android.content.Context.MODE_PRIVATE)
     if (videoUri != null && !pm.isIgnoringBatteryOptimizations(packageName) &&
         !sp.getBoolean("askedBattery", false)
     ) {
@@ -491,7 +491,7 @@ internal fun MainActivity.buildJobIntent(v: Uri): Intent {
 internal fun MainActivity.startJobWith(i: Intent, sig: String) {
     val pid = projectId
     val done = if (pid != null) {
-        val sp = getSharedPreferences("citcut_resume", MODE_PRIVATE)
+        val sp = getSharedPreferences("citcut_resume", android.content.Context.MODE_PRIVATE)
         if (sp.getString("sig_$pid", "") == sig) {
             (sp.getStringSet("done_$pid", emptySet()) ?: emptySet()).mapNotNull { it.toIntOrNull() }
         } else emptyList()

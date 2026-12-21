@@ -164,7 +164,7 @@ internal fun MainActivity.installTemplate(u: Uri) {
 }
 
 internal fun MainActivity.saveDefaultTemplate() {
-    val e = getSharedPreferences("citcut_tpl", MODE_PRIVATE).edit()
+    val e = getSharedPreferences("citcut_tpl", android.content.Context.MODE_PRIVATE).edit()
     val p = tplPath
     if (p == null) {
         e.clear()
@@ -176,7 +176,7 @@ internal fun MainActivity.saveDefaultTemplate() {
 }
 
 internal fun MainActivity.loadDefaultTemplate() {
-    val sp = getSharedPreferences("citcut_tpl", MODE_PRIVATE)
+    val sp = getSharedPreferences("citcut_tpl", android.content.Context.MODE_PRIVATE)
     val path = sp.getString("path", null) ?: return
     if (!File(path).exists()) return
     val bmp = BitmapFactory.decodeFile(path) ?: return

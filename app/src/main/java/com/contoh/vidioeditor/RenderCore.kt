@@ -165,7 +165,7 @@ internal class LayerOverlay(
  * jadi keduanya menggambar hal yang sama.
  */
 @OptIn(UnstableApi::class)
-class RenderCore(private val ctx: Context) {
+internal class RenderCore(private val ctx: Context) {
     companion object {
         const val QUIET_MS = 10_000L
     }
