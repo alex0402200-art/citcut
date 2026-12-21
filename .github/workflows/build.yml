@@ -20,12 +20,11 @@ jobs:
 
       - name: Pasang Gradle
         uses: gradle/actions/setup-gradle@v4
-
-      - name: Izinkan gradlew dijalankan
-        run: chmod +x ./gradlew
+        with:
+          gradle-version: 9.6.1
 
       - name: Build APK debug
-        run: ./gradlew :app:assembleDebug --stacktrace
+        run: gradle :app:assembleDebug --stacktrace
 
       - name: Simpan APK
         uses: actions/upload-artifact@v4
