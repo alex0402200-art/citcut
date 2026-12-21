@@ -115,6 +115,7 @@ class GpuPreview(private val act: MainActivity) {
             try {
                 c.tempFiles = newFiles
                 c.isCancelled = { myGen != gen }
+                c.withDurations = true
                 c.configure(i)
                 // satu bagian saja: seluruh garis waktu yang dipakai
                 val parts = c.prepare(v, 36_000_000L, segS, segE, segP)
