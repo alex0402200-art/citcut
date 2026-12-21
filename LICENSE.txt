@@ -1,0 +1,18 @@
+citcut - Lisensi perorangan
+Hak cipta (c) 2026 kotoko (iqbaludin)
+Email: udinikbal661@gmail.com
+Web: https://kotoko.my.id/
+
+Yang diizinkan:
+- Memakai aplikasi ini.
+- Membagikan aplikasi ini.
+
+Yang tidak diizinkan:
+- Memperjualbelikan atau menyewakan aplikasi ini tanpa izin pemilik.
+- Membongkar aplikasi ini.
+
+Aplikasi diberikan "apa adanya", tanpa jaminan apa pun, tersurat maupun tersirat.
+
+Pustaka pihak ketiga (AndroidX, Material Components, Media3) memakai
+Apache License 2.0 dan tetap tunduk pada lisensinya masing-masing:
+https://www.apache.org/licenses/LICENSE-2.0
