@@ -440,7 +440,7 @@ internal class RenderCore(private val ctx: Context) {
         }
     }
 
-    fun audioItem(uri: Uri, from: Long, to: Long, vol: Float?): EditedMediaItem {
+    fun audioItem(uri: Uri, from: Long, to: Long, vol: Float?, full: Long = 0L): EditedMediaItem {
         val mi = MediaItem.Builder().setUri(uri)
             .setClippingConfiguration(
                 MediaItem.ClippingConfiguration.Builder()
@@ -448,6 +448,7 @@ internal class RenderCore(private val ctx: Context) {
             ).build()
         val b = EditedMediaItem.Builder(mi).setRemoveVideo(true)
         if (vol != null) b.setEffects(Effects(listOf<AudioProcessor>(volume(vol)), emptyList()))
+        if (withDurations && full > 0L) b.setDurationUs(maxOf(full, to) * 1000L)
         return b.build()
     }
 
@@ -464,10 +465,11 @@ internal class RenderCore(private val ctx: Context) {
             } else {
                 MediaItem.fromUri(a.uri)
             }
-            val ei = EditedMediaItem.Builder(mi)
+            val eb = EditedMediaItem.Builder(mi)
                 .setRemoveVideo(true)
                 .setEffects(Effects(listOf<AudioProcessor>(volume(a.vol)), emptyList()))
-                .build()
+            if (withDurations && a.durMs > 0L) eb.setDurationUs(a.durMs * 1000L)
+            val ei = eb.build()
             return EditedMediaItemSequence(listOf(ei), a.loop)
         }
         val plan = AudioPlan.slice(a.timing(), partStart, partMs) ?: return null
@@ -476,11 +478,12 @@ internal class RenderCore(private val ctx: Context) {
         var wait = plan.delayMs
         while (quiet != null && wait >= 20L) {
             val take = minOf(wait, QUIET_MS)
-            items.add(audioItem(quiet, 0L, take, null))
+            items.add(audioItem(quiet, 0L, take, null, QUIET_MS))
             wait -= take
         }
         val file = a.wav ?: a.uri
-        for (c in plan.clips) items.add(audioItem(file, c[0], c[1], a.vol))
+        val fileMs = if (a.wav != null) a.realDurMs else a.durMs
+        for (c in plan.clips) items.add(audioItem(file, c[0], c[1], a.vol, fileMs))
         return EditedMediaItemSequence(items, false)
     }
 
@@ -500,6 +503,9 @@ internal class RenderCore(private val ctx: Context) {
     }
 
     var fullMs = 0L
+
+    /** Pratinjau (CompositionPlayer) mewajibkan durasi media utuh di tiap item; ekspor tidak. */
+    var withDurations = false
 
     fun motionOf(lay: Lay): Motion? =
         if (lay.hasAnim) Motion(lay, if (lay.endMs > 0L) lay.endMs else fullMs, outW, outH) else null
@@ -690,12 +696,16 @@ internal class RenderCore(private val ctx: Context) {
         }
         if (!muteOrig && origVol != 1f) audioFx.add(volume(origVol))
 
-        return EditedMediaItem.Builder(item)
+        val eb = EditedMediaItem.Builder(item)
             .setRemoveAudio(muteOrig)
             .setEffects(
                 Effects(audioFx, fx)
             )
-            .build()
+        if (withDurations) {
+            val full = vclips.firstOrNull { it.first == uri }?.third ?: fullMs
+            if (full > 0L) eb.setDurationUs(maxOf(full, b - base) * 1000L)
+        }
+        return eb.build()
     }
 
     /** Kalau gambar template tidak punya alpha, lubangi kotak videonya (piksel gelap di dalam kotak). */
