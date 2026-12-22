@@ -173,13 +173,13 @@ class GpuPreview(private val act: MainActivity) {
         error = null
         ended = false
         try {
-            var p = player
-            if (p == null) {
-                p = CompositionPlayer.Builder(act).build()
-                p.addListener(listener)
-                p.setVideoSurfaceView(view)
-                player = p
-            }
+            // CompositionPlayer (Media3 1.5) hanya boleh diberi komposisi sekali: tiap resep baru = pemutar baru
+            try { player?.release() } catch (_: Exception) {}
+            player = null
+            val p = CompositionPlayer.Builder(act).build()
+            p.addListener(listener)
+            p.setVideoSurfaceView(view)
+            player = p
             p.setComposition(comp)
             p.prepare()
             p.seekTo(at)
