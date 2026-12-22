@@ -60,9 +60,12 @@ class GpuPreview(private val act: MainActivity) {
 
     private val rebuildRun = Runnable { rebuildNow() }
 
-    private val listener = object : Player.Listener {
+    private var curListener: Player.Listener? = null
+
+    /** Pendengar per pemutar: galat dari pemutar lama yang sedang dilepas diabaikan. */
+    private fun makeListener(owner: () -> CompositionPlayer?) = object : Player.Listener {
         override fun onPlaybackStateChanged(state: Int) {
-            if (state == Player.STATE_ENDED) {
+            if (state == Player.STATE_ENDED && owner() === player) {
                 ended = true
                 wantPlay = false
                 onEnded?.invoke()
@@ -70,6 +73,7 @@ class GpuPreview(private val act: MainActivity) {
         }
 
         override fun onPlayerError(e: PlaybackException) {
+            if (owner() !== player) return
             error = "${e.errorCodeName}: ${e.message}\n" + causeText(e)
             ready = false
             onError?.invoke(error ?: "galat")
@@ -104,7 +108,7 @@ class GpuPreview(private val act: MainActivity) {
     fun srcPos(): Long = if (playing && ready) AudioPlan.srcOf(act.segs, outPos()) else reqSrc
 
     /** Jadwalkan pembuatan ulang resep (ditunda supaya perubahan beruntun hanya sekali). */
-    fun schedule(delayMs: Long = 400L) {
+    fun schedule(delayMs: Long = 800L) {
         ui.removeCallbacks(rebuildRun)
         ui.postDelayed(rebuildRun, delayMs)
     }
@@ -174,10 +178,20 @@ class GpuPreview(private val act: MainActivity) {
         ended = false
         try {
             // CompositionPlayer (Media3 1.5) hanya boleh diberi komposisi sekali: tiap resep baru = pemutar baru
-            try { player?.release() } catch (_: Exception) {}
+            val old = player
             player = null
+            ready = false
+            if (old != null) {
+                try {
+                    curListener?.let { old.removeListener(it) }
+                    old.playWhenReady = false
+                    old.release()
+                } catch (_: Exception) {}
+            }
             val p = CompositionPlayer.Builder(act).build()
-            p.addListener(listener)
+            val lst = makeListener { p }
+            curListener = lst
+            p.addListener(lst)
             p.setVideoSurfaceView(view)
             player = p
             p.setComposition(comp)
