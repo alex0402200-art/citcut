@@ -70,10 +70,24 @@ class GpuPreview(private val act: MainActivity) {
         }
 
         override fun onPlayerError(e: PlaybackException) {
-            error = "${e.errorCodeName}: ${e.message}"
+            error = "${e.errorCodeName}: ${e.message}\n" + causeText(e)
             ready = false
             onError?.invoke(error ?: "galat")
         }
+    }
+
+    /** Jejak galat singkat (jenis, penyebab, 5 baris pertama) supaya satu foto cukup untuk melacak. */
+    private fun causeText(e: Throwable): String {
+        val sb = StringBuilder()
+        var t: Throwable? = e.cause
+        var n = 0
+        while (t != null && n < 3) {
+            sb.append("sebab: ").append(t.javaClass.simpleName).append(": ").append(t.message).append('\n')
+            t = t.cause
+            n++
+        }
+        for (x in e.stackTrace.take(5)) sb.append("  ").append(x.className.substringAfterLast('.')).append('.').append(x.methodName).append(':').append(x.lineNumber).append('\n')
+        return sb.toString()
     }
 
     /** Memutar atau sedang menunggu mulai memutar. */
@@ -144,7 +158,7 @@ class GpuPreview(private val act: MainActivity) {
                 newFiles.forEach { it.delete() }
                 ui.post {
                     if (myGen == gen) {
-                        error = "${e.javaClass.simpleName}: ${e.message}"
+                        error = "${e.javaClass.simpleName}: ${e.message}\n" + causeText(e)
                         ready = false
                         onError?.invoke(error ?: "galat")
                     }
@@ -172,7 +186,7 @@ class GpuPreview(private val act: MainActivity) {
             p.volume = vol
             p.playWhenReady = keepPlay
         } catch (e: Throwable) {
-            error = "${e.javaClass.simpleName}: ${e.message}"
+            error = "${e.javaClass.simpleName}: ${e.message}\n" + causeText(e)
             ready = false
             onError?.invoke(error ?: "galat")
             return

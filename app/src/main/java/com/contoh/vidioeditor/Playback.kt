@@ -323,7 +323,11 @@ internal fun MainActivity.togglePlay() {
         return
     }
     pv.error?.let {
-        Toast.makeText(this, "Pratinjau gagal: $it", Toast.LENGTH_LONG).show()
+        AlertDialog.Builder(this, R.style.CitcutDialog)
+            .setTitle("Pratinjau gagal")
+            .setMessage(it)
+            .setPositiveButton("OK", null)
+            .show()
         pv.rebuildNow()
         return
     }
