@@ -167,6 +167,9 @@ internal class LayerOverlay(
 @OptIn(UnstableApi::class)
 internal class RenderCore(private val ctx: Context) {
     companion object {
+        /** Durasi dan penanda fps tinggi per file: tidak berubah selama proses hidup. */
+        private val probeCache = java.util.concurrent.ConcurrentHashMap<String, LongArray>()
+
         const val QUIET_MS = 10_000L
     }
 
@@ -233,6 +236,7 @@ internal class RenderCore(private val ctx: Context) {
         run {
             val q = i.getIntExtra("q", 1)
             val shortSide = when (q) {
+                3 -> 360
                 0 -> 540
                 2 -> 1080
                 else -> 720
@@ -335,10 +339,14 @@ internal class RenderCore(private val ctx: Context) {
         val layUris = pendUris
         val audList = pendAuds
         val w0 = outW
-                val r = MediaMetadataRetriever()
-                r.setDataSource(ctx, v)
-                var full = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toLong()
-                r.release()
+                val cached = probeCache[v.toString()]
+                var full = cached?.get(0) ?: run {
+                    val r = MediaMetadataRetriever()
+                    r.setDataSource(ctx, v)
+                    val d = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toLong()
+                    r.release()
+                    d
+                }
                 if (vclips.size > 1) full = vclips.sumOf { it.third }
                 fullMs = full
 
@@ -352,7 +360,7 @@ internal class RenderCore(private val ctx: Context) {
                 } else null
 
                 // video 50/60 fps dijadikan 30 fps: kerja encoder berkurang separuh, proses jauh lebih cepat
-                dropTo30 = try {
+                dropTo30 = if (cached != null) cached[1] == 1L else try {
                     val ex = MediaExtractor()
                     ex.setDataSource(ctx, v, null)
                     var fps = 0
@@ -370,6 +378,8 @@ internal class RenderCore(private val ctx: Context) {
                 } catch (e: Exception) {
                     false
                 }
+                // hasil pemeriksaan file disimpan, supaya pratinjau tidak mengulanginya di tiap edit
+                if (cached == null) probeCache[v.toString()] = longArrayOf(full, if (dropTo30) 1L else 0L)
 
                 val segs = mutableListOf<LongArray>()
                 if (segS != null && segE != null && segS.size == segE.size) {

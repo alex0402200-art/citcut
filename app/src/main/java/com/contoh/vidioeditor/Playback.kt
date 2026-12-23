@@ -338,6 +338,7 @@ internal fun MainActivity.togglePlay() {
         val ns = nextStartAfter(p)
         seekTo(if (ns >= 0) ns else segs.first()[0])
     }
+    pv.flush()
     pv.play()
     setPlayIcon(true)
     ui.post(ticker)

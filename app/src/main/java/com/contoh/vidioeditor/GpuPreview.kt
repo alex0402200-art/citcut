@@ -65,6 +65,7 @@ class GpuPreview(private val act: MainActivity) {
 
     /** Galat dicoba lagi diam-diam dua kali (biasanya karena pemutar lama belum selesai dilepas); baru ditampilkan kalau tetap gagal. */
     private fun fail(msg: String) {
+        building = false
         ready = false
         if (retries < 2) {
             retries++
@@ -122,14 +123,33 @@ class GpuPreview(private val act: MainActivity) {
     fun srcPos(): Long = if (playing && ready) AudioPlan.srcOf(act.segs, outPos()) else reqSrc
 
     /** Jadwalkan pembuatan ulang resep (ditunda supaya perubahan beruntun hanya sekali). */
-    fun schedule(delayMs: Long = 800L) {
+    private var pending = false
+    private var building = false
+
+    /** Kalau ada perubahan yang belum dipasang, pasang sekarang (dipanggil saat Play ditekan). */
+    fun flush() {
+        if (pending) rebuildNow()
+    }
+
+    fun schedule(delayMs: Long = 250L) {
         retries = 0
+        pending = true
         ui.removeCallbacks(rebuildRun)
         ui.postDelayed(rebuildRun, delayMs)
     }
 
+    /** HP 32-bit saja (ARMv7) atau RAM kecil: pratinjau dibuat lebih ringan (kanvas 360p). Ekspor tidak terpengaruh. */
+    private fun weakDevice(): Boolean = try {
+        val am = act.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+        android.os.Build.SUPPORTED_64_BIT_ABIS.isEmpty() || am.isLowRamDevice
+    } catch (e: Exception) {
+        false
+    }
+
     /** Ekspor berjalan: lepas pemutar dan tahan pembuatan resep. */
     fun suspend() {
+        building = false
+        pending = false
         ui.removeCallbacks(rebuildRun)
         gen++
         wantPlay = false
@@ -149,12 +169,14 @@ class GpuPreview(private val act: MainActivity) {
 
     fun rebuildNow() {
         ui.removeCallbacks(rebuildRun)
+        pending = false
         if (act.exporting) return
+        building = true
         val v: Uri = act.videoUri ?: return
         if (!act.segsReady || act.segs.isEmpty()) return
         val myGen = ++gen
         val i: Intent = try {
-            act.buildJobIntent(v).apply { putExtra("q", 0) }
+            act.buildJobIntent(v).apply { putExtra("q", if (weakDevice()) 3 else 0) }
         } catch (e: Exception) {
             return
         }
@@ -203,6 +225,7 @@ class GpuPreview(private val act: MainActivity) {
     }
 
     private fun install(comp: Composition, c: RenderCore, newFiles: MutableList<File>) {
+        building = false
         val keepPlay = wantPlay
         val at = AudioPlan.outOf(act.segs, reqSrc)
         error = null
@@ -247,7 +270,8 @@ class GpuPreview(private val act: MainActivity) {
         if (error != null) return
         wantPlay = true
         ended = false
-        try { player?.play() } catch (_: Exception) {}
+        // resep baru belum terpasang: jangan putar yang lama, nanti dimulai sendiri begitu terpasang
+        if (!building && !pending) try { player?.play() } catch (_: Exception) {}
     }
 
     fun pause() {
@@ -272,6 +296,8 @@ class GpuPreview(private val act: MainActivity) {
 
     /** Proyek dikosongkan: hentikan dan buang pemutar. */
     fun clear() {
+        building = false
+        pending = false
         ui.removeCallbacks(rebuildRun)
         gen++
         wantPlay = false
