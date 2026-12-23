@@ -28,15 +28,17 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > release.jks
+          if [ -z "$STORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "Secrets belum lengkap (STORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD kosong): memakai kunci debug sementara"
+          elif ! echo "$KEYSTORE_BASE64" | base64 -d > release.jks 2>/dev/null; then
+            rm -f release.jks
+            echo "KEYSTORE_BASE64 isinya bukan base64 yang benar: memakai kunci debug sementara"
+          else
             printf 'storeFile=release.jks\n' > release.properties
             printf 'storePassword=%s\n' "$STORE_PASSWORD" >> release.properties
             printf 'keyAlias=%s\n' "$KEY_ALIAS" >> release.properties
             printf 'keyPassword=%s\n' "$KEY_PASSWORD" >> release.properties
             echo "Kunci tetap dipakai"
-          else
-            echo "Secrets belum diisi: memakai kunci debug sementara"
           fi
 
       - name: Izinkan gradlew dijalankan
