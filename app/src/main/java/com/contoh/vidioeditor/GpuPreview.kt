@@ -124,6 +124,9 @@ class GpuPreview(private val act: MainActivity) {
 
     /** Jadwalkan pembuatan ulang resep (ditunda supaya perubahan beruntun hanya sekali). */
     private var pending = false
+    private var lastKey: String? = null
+    private var buildKey: String? = null
+    private var forceNext = false
     private var building = false
 
     /** Kalau ada perubahan yang belum dipasang, pasang sekarang (dipanggil saat Play ditekan). */
@@ -171,7 +174,6 @@ class GpuPreview(private val act: MainActivity) {
         ui.removeCallbacks(rebuildRun)
         pending = false
         if (act.exporting) return
-        building = true
         val v: Uri = act.videoUri ?: return
         if (!act.segsReady || act.segs.isEmpty()) return
         val myGen = ++gen
@@ -180,7 +182,18 @@ class GpuPreview(private val act: MainActivity) {
         } catch (e: Exception) {
             return
         }
-        val segS = i.getLongArrayExtra("segS")
+        // isi pratinjau tidak berubah (mis. simpan otomatis tanpa edit baru): jangan dibuat ulang, supaya pemutaran tidak terputus
+        val key = i.getStringExtra("sig")
+        if (!forceNext && ready && key != null && key == lastKey) {
+            building = false
+            return
+        }
+        forceNext = false
+        buildKey = key
+        building = true
+        // edit saat sedang memutar: lanjut dari posisi sekarang, bukan dari posisi lama
+        if (ready && playing) reqSrc = AudioPlan.srcOf(act.segs, outPos())
+
         val segE = i.getLongArrayExtra("segE")
         val segP = i.getLongArrayExtra("segP")
         val app = act.applicationContext
@@ -226,6 +239,7 @@ class GpuPreview(private val act: MainActivity) {
 
     private fun install(comp: Composition, c: RenderCore, newFiles: MutableList<File>) {
         building = false
+        lastKey = buildKey
         val keepPlay = wantPlay
         val at = AudioPlan.outOf(act.segs, reqSrc)
         error = null
