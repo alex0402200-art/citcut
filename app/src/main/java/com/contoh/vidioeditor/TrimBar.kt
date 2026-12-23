@@ -158,6 +158,8 @@ class TrimBar(ctx: Context) : View(ctx) {
     private var mode = noneM
     private var downX = 0f
     private var startPos = 0L
+    private var startD = 0L
+    private var trimOrig = 0L
     private var grabOff = 0L
     private var moved = false
     private var pinching = false
@@ -177,10 +179,17 @@ class TrimBar(ctx: Context) : View(ctx) {
         setMeasuredDimension(MeasureSpec.getSize(w), total)
     }
 
-    private fun vx(ms: Long): Float = width / 2f + (ms - positionMs) / 1000f * pps
+    // Garis waktu digambar menurut waktu hasil: bagian yang dihapus merapat dan kecepatan ikut memanjang atau memendekkan.
+    private fun dOf(ms: Long): Long = AudioPlan.outOf(segs, ms)
+
+    private fun uOf(d: Long): Long = AudioPlan.srcOf(segs, d)
+
+    private fun totalD(): Long = maxOf(1L, AudioPlan.outOf(segs, durationMs))
+
+    private fun vx(ms: Long): Float = width / 2f + (dOf(ms) - dOf(positionMs)) / 1000f * pps
 
     private fun timeAt(viewX: Float): Long =
-        positionMs + ((viewX - width / 2f) / pps * 1000f).toLong()
+        uOf(dOf(positionMs) + ((viewX - width / 2f) / pps * 1000f).toLong())
 
     /** Batas atas area jalur tambahan. */
     private fun laneArea(): Float = rulerH + trackH + gap + audioH + laneGap / 2f
@@ -210,36 +219,19 @@ class TrimBar(ctx: Context) : View(ctx) {
     /** Nomor sambungan klip yang kena sentuhan (0 = antara klip 1 dan 2), atau -1. */
     private fun joinHit(x: Float, y: Float): Int {
         if (y > rulerH + trackH + 4f * dp || y < 0f) return -1
-        val starts = clipStarts
-        for (k in 1 until starts.size) {
-            val at = joinPos(k)
-            if (at >= 0L && abs(x - vx(at)) <= 18f * dp) return k - 1
+        for (i in 1 until segs.size) {
+            if (joinShown(i) && abs(x - vx(segs[i][0])) <= 18f * dp) return i - 1
         }
         return -1
     }
 
-    private fun clipEndAt(k: Int): Long = if (k + 1 < clipStarts.size) clipStarts[k + 1] else durationMs
-
-    /** Awal bagian pertama yang masih dipakai di klip [k], atau -1 kalau klip itu sudah habis dipotong. */
-    private fun firstKept(k: Int): Long {
-        if (k !in clipStarts.indices) return -1L
-        val s0 = clipStarts[k]
-        val e0 = clipEndAt(k)
-        var best = -1L
-        for (sg in segs) {
-            if (sg[1] > s0 && sg[0] < e0) {
-                val a = maxOf(sg[0], s0)
-                if (best < 0L || a < best) best = a
-            }
-        }
-        return best
-    }
-
-    /** Letak tombol transisi antara klip [k]-1 dan [k]; -1 = tidak ada (salah satu klipnya sudah habis dihapus). */
-    private fun joinPos(k: Int): Long {
-        if (k < 1) return -1L
-        if (firstKept(k - 1) < 0L) return -1L
-        return firstKept(k)
+    /** Tombol transisi di sambungan antara potongan [i]-1 dan [i]. Disembunyikan di dekat pegangan potongan terpilih dan kalau terlalu sempit. */
+    private fun joinShown(i: Int): Boolean {
+        if (i < 1 || i >= segs.size) return false
+        if (selIdx == i || selIdx == i - 1) return false
+        val wPrev = vx(segs[i - 1][1]) - vx(segs[i - 1][0])
+        val wCur = vx(segs[i][1]) - vx(segs[i][0])
+        return wPrev >= 18f * dp || wCur >= 18f * dp
     }
 
     private fun onBlock(i: Int, x: Float): Boolean =
@@ -370,12 +362,13 @@ class TrimBar(ctx: Context) : View(ctx) {
             }
         }
         val halfSec = width / 2f / pps
-        val leftSec = positionMs / 1000f - halfSec
-        val rightSec = positionMs / 1000f + halfSec
+        val dpos = dOf(positionMs)
+        val leftSec = dpos / 1000f - halfSec
+        val rightSec = dpos / 1000f + halfSec
         var t = maxOf(0L, (leftSec / step).toLong() - 1) * step
         paint.style = Paint.Style.FILL
-        while (t <= rightSec + step && t <= durationMs / 1000L + step) {
-            val x = vx(t * 1000L)
+        while (t <= rightSec + step && t <= totalD() / 1000L + step) {
+            val x = width / 2f + (t * 1000L - dpos) / 1000f * pps
             paint.color = Color.parseColor("#5C6772")
             c.drawRect(x, rulerH - 6f * dp, x + dp, rulerH - 1f * dp, paint)
             c.drawText(fmt(t * 1000L), x + 3f * dp, 11f * dp, rulerTxt)
@@ -392,7 +385,8 @@ class TrimBar(ctx: Context) : View(ctx) {
         val aBot = aTop + audioH
         audioTopY = aTop
         audioBotY = aBot
-        val posPx = positionMs / 1000f * pps
+        val dpos = dOf(positionMs)
+        val posPx = dpos / 1000f * pps
 
         drawRuler(c)
 
@@ -405,22 +399,30 @@ class TrimBar(ctx: Context) : View(ctx) {
         val firstTile = ((posPx - w / 2f) / tileW).toInt().coerceAtLeast(0)
         val lastTile = ((posPx + w / 2f) / tileW).toInt()
 
+        var acc = 0L
         for ((i, sg) in segs.withIndex()) {
-            val l = vx(sg[0])
-            val r = vx(sg[1])
+            val dS = acc
+            val len = AudioPlan.outLen(sg)
+            acc += len
+            val dE = acc
+            val l = w / 2f + (dS - dpos) / 1000f * pps
+            val r = w / 2f + (dE - dpos) / 1000f * pps
             if (r < -handleW || l > w + handleW) continue
+            val sp = AudioPlan.speedPct(sg)
 
             // gambar kecil, dipotong sesuai bagian
             c.save()
             c.clipRect(l, trackTop, r, trackBot)
-            val segStartPx = sg[0] / 1000f * pps
-            val segEndPx = sg[1] / 1000f * pps
+            val segStartPx = dS / 1000f * pps
+            val segEndPx = dE / 1000f * pps
             val tFrom = maxOf(firstTile, (segStartPx / tileW).toInt())
             val tTo = minOf(lastTile, (segEndPx / tileW).toInt())
             for (idx in tFrom..tTo) {
                 val left = w / 2f + (idx * tileW - posPx)
-                val sec = (idx + 0.5f) * tileW / pps
-                val key = sec.toLong().coerceAtMost(maxOf(0L, durationMs / 1000L - 1L))
+                // tengah gambar kecil (waktu hasil) -> waktu asli di bagian ini
+                val dms = ((idx + 0.5f) * tileW / pps * 1000f).toLong().coerceIn(dS, maxOf(dS, dE - 1L))
+                val srcMs = sg[0] + (dms - dS) * sp / 100L
+                val key = (srcMs / 1000L).coerceAtMost(maxOf(0L, durationMs / 1000L - 1L))
                 want.add(key)
                 val b = cache.get(key)
                 if (b != null) {
@@ -454,7 +456,7 @@ class TrimBar(ctx: Context) : View(ctx) {
             }
 
             // garis pemisah di titik potong yang bersambung
-            if (i > 0 && segs[i - 1][1] == sg[0]) {
+            if (i > 0) {
                 paint.color = Color.parseColor("#0E0E10")
                 c.drawRect(l - 1.5f * dp, trackTop, l + 1.5f * dp, aBot, paint)
             }
@@ -499,12 +501,10 @@ class TrimBar(ctx: Context) : View(ctx) {
         }
         wanted = want
 
-        // tombol transisi di tiap sambungan klip
-        val starts = clipStarts
-        for (k in 1 until starts.size) {
-            val at = joinPos(k)
-            if (at < 0L) continue
-            val cx = vx(at)
+        // tombol transisi di tiap sambungan antar potongan
+        for (k in 1 until segs.size) {
+            if (!joinShown(k)) continue
+            val cx = vx(segs[k][0])
             if (cx < -14f * dp || cx > w + 14f * dp) continue
             val cy = (trackTop + trackBot) / 2f
             val on = (k - 1) < joins.size && joins[k - 1]
@@ -567,7 +567,7 @@ class TrimBar(ctx: Context) : View(ctx) {
 
     override fun computeScroll() {
         if (scroller.computeScrollOffset()) {
-            positionMs = (scroller.currX / pps * 1000f).toLong().coerceIn(0L, durationMs)
+            positionMs = uOf((scroller.currX / pps * 1000f).toLong().coerceIn(0L, totalD()))
             onSeek?.invoke(positionMs)
             invalidate()
             postInvalidateOnAnimation()
@@ -592,6 +592,7 @@ class TrimBar(ctx: Context) : View(ctx) {
                 vt?.addMovement(e)
                 downX = e.x
                 startPos = positionMs
+                startD = dOf(positionMs)
                 moved = false
                 pinching = false
                 mode = panM
@@ -606,11 +607,11 @@ class TrimBar(ctx: Context) : View(ctx) {
                     val dr = abs(e.x - hr)
                     if (dl <= dr && dl < reach) {
                         mode = startM
-                        grabOff = timeAt(e.x) - sg[0]
+                        trimOrig = sg[0]
                         onTrimStart?.invoke()
                     } else if (dr < dl && dr < reach) {
                         mode = endM
-                        grabOff = timeAt(e.x) - sg[1]
+                        trimOrig = sg[1]
                         onTrimStart?.invoke()
                     }
                 }
@@ -663,7 +664,8 @@ class TrimBar(ctx: Context) : View(ctx) {
                     startM -> {
                         val sg = segs[selIdx]
                         val minS = if (selIdx > 0) segs[selIdx - 1][1] else 0L
-                        val ns = (timeAt(e.x) - grabOff).coerceIn(minS, sg[1] - minLen)
+                        val dv = ((e.x - downX) / pps * 1000f * AudioPlan.speedPct(sg) / 100f).toLong()
+                        val ns = (trimOrig + dv).coerceIn(minS, sg[1] - minLen)
                         segs[selIdx][0] = ns
                         onTrim?.invoke(selIdx, ns, sg[1], 1)
                         invalidate()
@@ -671,7 +673,8 @@ class TrimBar(ctx: Context) : View(ctx) {
                     endM -> {
                         val sg = segs[selIdx]
                         val maxE = if (selIdx < segs.size - 1) segs[selIdx + 1][0] else durationMs
-                        val ne = (timeAt(e.x) - grabOff).coerceIn(sg[0] + minLen, maxE)
+                        val dv = ((e.x - downX) / pps * 1000f * AudioPlan.speedPct(sg) / 100f).toLong()
+                        val ne = (trimOrig + dv).coerceIn(sg[0] + minLen, maxE)
                         segs[selIdx][1] = ne
                         onTrim?.invoke(selIdx, sg[0], ne, 2)
                         invalidate()
@@ -686,8 +689,7 @@ class TrimBar(ctx: Context) : View(ctx) {
                     panM -> {
                         if (!moved && abs(e.x - downX) > slop) moved = true
                         if (moved) {
-                            positionMs = (startPos - (e.x - downX) / pps * 1000f).toLong()
-                                .coerceIn(0L, durationMs)
+                            positionMs = uOf((startD - (e.x - downX) / pps * 1000f).toLong().coerceIn(0L, totalD()))
                             onSeek?.invoke(positionMs)
                             invalidate()
                         }
@@ -741,8 +743,8 @@ class TrimBar(ctx: Context) : View(ctx) {
                             it.computeCurrentVelocity(1000)
                             val v = -it.xVelocity
                             if (abs(v) > 600f) {
-                                val startPx = (positionMs / 1000f * pps).toInt()
-                                val maxPx = (durationMs / 1000f * pps).toInt()
+                                val startPx = (dOf(positionMs) / 1000f * pps).toInt()
+                                val maxPx = (totalD() / 1000f * pps).toInt()
                                 scroller.fling(startPx, 0, v.toInt(), 0, 0, maxPx, 0, 0)
                                 postInvalidateOnAnimation()
                             }

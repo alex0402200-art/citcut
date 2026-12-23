@@ -38,6 +38,9 @@ object AudioPlan {
     /** Kecepatan potongan dalam persen (100 = normal). Potongan lama hanya punya dua angka. */
     fun speedPct(s: LongArray): Long = if (s.size > 2 && s[2] > 0L) s[2] else 100L
 
+    /** Nomor transisi yang masuk di awal potongan [s] (0 = tanpa). Nomor = urutan di TransFx.defs. */
+    fun trCode(s: LongArray): Long = if (s.size > 3 && s[3] > 0L) s[3] else 0L
+
     /** Lama potongan [s] di video jadi (sudah dihitung dengan kecepatannya). */
     fun outLen(s: LongArray): Long = lenOut(s[1] - s[0], speedPct(s))
 
@@ -134,11 +137,12 @@ object AudioPlan {
             var s = sg[0]
             val e = sg[1]
             val sp = AudioPlan.speedPct(sg)
+            val code = AudioPlan.trCode(sg)
             while (s < e) {
                 // ruang di potongan hasil dihitung dalam waktu hasil, lalu diubah ke waktu asli
                 val roomSrc = ((seg - curLen) * sp + 50L) / 100L
                 val take = minOf(roomSrc, e - s).coerceAtLeast(1L)
-                val piece = longArrayOf(s, s + take, sp)
+                val piece = longArrayOf(s, s + take, sp, if (s == sg[0]) code else 0L)
                 cur.add(piece)
                 curLen += AudioPlan.outLen(piece)
                 s += take

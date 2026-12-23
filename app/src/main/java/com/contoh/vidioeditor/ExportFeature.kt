@@ -428,6 +428,7 @@ internal fun MainActivity.buildJobIntent(v: Uri): Intent {
     val segStarts = LongArray(segs.size) { segs[it][0] }
     val segEnds = LongArray(segs.size) { segs[it][1] }
     val segSpeeds = LongArray(segs.size) { AudioPlan.speedPct(segs[it]) }
+    val segTrans = LongArray(segs.size) { AudioPlan.trCode(segs[it]) }
     val i = Intent(this, ProcessService::class.java).apply {
         data = v
         if (uris.isNotEmpty()) {
@@ -470,6 +471,7 @@ internal fun MainActivity.buildJobIntent(v: Uri): Intent {
         putExtra("segS", segStarts)
         putExtra("segE", segEnds)
         putExtra("segP", segSpeeds)
+        putExtra("segT", segTrans)
     }
 
     // tanda tangan pengaturan: kalau berubah, hasil yang sudah tersimpan tidak boleh dipakai lagi
@@ -479,7 +481,7 @@ internal fun MainActivity.buildJobIntent(v: Uri): Intent {
         .append(autocutOn).append(etDur.text).append(etPrefix.text).append(etStart.text)
         .append(quality).append(ratioW).append(ratioH).append(fillMode)
         .append(layer.vScale).append(layer.vTx).append(layer.vTy)
-        .append(segStarts.joinToString(",")).append(segEnds.joinToString(",")).append(segSpeeds.joinToString(","))
+        .append(segStarts.joinToString(",")).append(segEnds.joinToString(",")).append(segSpeeds.joinToString(",")).append(segTrans.joinToString(","))
         .append(outName).append(clips.joinToString(",") { it.uri.toString() + it.dur })
         .append(trans.joinToString(",")).append(trMs)
     val sig = sb.toString().hashCode().toString()

@@ -329,7 +329,7 @@ internal class RenderCore(private val ctx: Context) {
      * Persiapan di thread latar: baca durasi, gambar template, gambar lapisan, dekoder video tempelan,
      * salinan audio. Mengembalikan daftar potongan hasil per [seg] milidetik.
      */
-    fun prepare(v: Uri, seg: Long, segS: LongArray?, segE: LongArray?, segP: LongArray?): List<List<LongArray>> {
+    fun prepare(v: Uri, seg: Long, segS: LongArray?, segE: LongArray?, segP: LongArray?, segT: LongArray? = null): List<List<LongArray>> {
         video = v
         val lays = pendLays
         val layUris = pendUris
@@ -377,7 +377,8 @@ internal class RenderCore(private val ctx: Context) {
                         val a = segS[k].coerceIn(0L, full)
                         val b = segE[k].coerceIn(0L, full)
                         val sp = segP?.getOrNull(k)?.takeIf { it in 10L..1000L } ?: 100L
-                        if (b - a >= 250L) segs.add(longArrayOf(a, b, sp))
+                        val tc = segT?.getOrNull(k)?.takeIf { it in 1L until TransFx.defs.size.toLong() } ?: 0L
+                        if (b - a >= 250L) segs.add(longArrayOf(a, b, sp, tc))
                     }
                 }
                 if (segs.isEmpty()) segs.add(longArrayOf(0L, full))
@@ -563,37 +564,41 @@ internal class RenderCore(private val ctx: Context) {
     }
 
     /** Satu rentang [a, b] di sumbu gabungan bisa melewati beberapa klip: dipecah per klip. */
-    fun buildEditedAll(a: Long, b: Long, no: Int, sp: Long = 100L): List<EditedMediaItem> {
-        val list = vclips
-        if (list.size <= 1) return listOf(buildEdited(video!!, 0L, a, b, no, null, null, sp))
+    private fun trId(code: Long): String? =
+        if (code in 1L until TransFx.defs.size.toLong()) TransFx.defs[code.toInt()].id else null
+
+    /** Item untuk satu bagian hasil. Transisi di sambungan antar potongan: keluar dari yang sebelumnya, masuk ke yang sesudahnya. */
+    fun buildPart(clips: List<LongArray>, no: Int): List<EditedMediaItem> {
         val out = ArrayList<EditedMediaItem>()
-        val los = LongArray(list.size)
-        val his = LongArray(list.size)
-        val has = BooleanArray(list.size)
-        for ((k, c) in list.withIndex()) {
-            los[k] = maxOf(a, c.second)
-            his[k] = minOf(b, c.second + c.third)
-            has[k] = his[k] - los[k] >= 100L
+        for ((i, c) in clips.withIndex()) {
+            val en = if (i > 0) trId(AudioPlan.trCode(c)) else null
+            val ex = if (i + 1 < clips.size) trId(AudioPlan.trCode(clips[i + 1])) else null
+            out.addAll(buildEditedAll(c[0], c[1], no, AudioPlan.speedPct(c), en, ex))
         }
-        for ((k, c) in list.withIndex()) {
-            if (!has[k]) continue
-            val u = c.first
-            val s = c.second
-            val d = c.third
-            val lo = los[k]
-            val hi = his[k]
-            // transisi hanya kalau kedua klip tetangga benar-benar ada dan menyentuh sambungannya
-            val ex = if (k < list.size - 1 && has[k + 1] && hi >= s + d - 50L && los[k + 1] <= list[k + 1].second + 50L)
-                trans.getOrNull(k) else null
-            val en = if (k > 0 && has[k - 1] && lo <= s + 50L && his[k - 1] >= list[k - 1].second + list[k - 1].third - 50L)
-                trans.getOrNull(k - 1) else null
-            out.add(buildEdited(u, s, lo, hi, no, ex, en, sp))
-        }
-        if (out.isEmpty()) out.add(buildEdited(list[0].first, 0L, a, b, no, null, null, sp))
         return out
     }
 
-    /** [a] dan [b] di sumbu gabungan; [base] = awal klip [uri] di sumbu itu. */
+    fun buildEditedAll(a: Long, b: Long, no: Int, sp: Long = 100L, en: String? = null, ex: String? = null): List<EditedMediaItem> {
+        val list = vclips
+        if (list.size <= 1) return listOf(buildEdited(video!!, 0L, a, b, no, ex, en, sp))
+        val idx = ArrayList<Int>()
+        val los = LongArray(list.size)
+        val his = LongArray(list.size)
+        for ((k, c) in list.withIndex()) {
+            los[k] = maxOf(a, c.second)
+            his[k] = minOf(b, c.second + c.third)
+            if (his[k] - los[k] >= 100L) idx.add(k)
+        }
+        val out = ArrayList<EditedMediaItem>()
+        for ((n, k) in idx.withIndex()) {
+            val c = list[k]
+            // transisi hanya di ujung potongan; sambungan antar file di dalam satu potongan tidak diberi transisi
+            out.add(buildEdited(c.first, c.second, los[k], his[k], no, if (n == idx.size - 1) ex else null, if (n == 0) en else null, sp))
+        }
+        if (out.isEmpty()) out.add(buildEdited(list[0].first, 0L, a, b, no, ex, en, sp))
+        return out
+    }
+
     fun buildEdited(
         uri: Uri, base: Long, a: Long, b: Long, no: Int,
         exitId: String? = null, enterId: String? = null, sp: Long = 100L

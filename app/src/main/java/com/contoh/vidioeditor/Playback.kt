@@ -247,7 +247,7 @@ internal fun MainActivity.loadVideo(u: Uri, fresh: Boolean = true) {
             val a = ps.optJSONArray(k) ?: continue
             val s0 = a.optLong(0).coerceIn(0L, durMs)
             val e0 = a.optLong(1).coerceIn(0L, durMs)
-            if (e0 - s0 >= 250L) segs.add(longArrayOf(s0, e0, segFromJson(a)[2]))
+            if (e0 - s0 >= 250L) segs.add(segFromJson(a).also { it[0] = s0; it[1] = e0 })
         }
     }
     if (segs.isEmpty()) segs.add(longArrayOf(0L, durMs))

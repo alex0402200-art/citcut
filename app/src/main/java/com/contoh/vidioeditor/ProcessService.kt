@@ -280,6 +280,7 @@ class ProcessService : Service() {
         val segS = i.getLongArrayExtra("segS")
         val segE = i.getLongArrayExtra("segE")
         val segP = i.getLongArrayExtra("segP")
+        val segT = i.getLongArrayExtra("segT")
         startNo = i.getIntExtra("start", 1)
         prefix = i.getStringExtra("prefix") ?: "Episode"
         outName = i.getStringExtra("outName") ?: ""
@@ -324,7 +325,7 @@ class ProcessService : Service() {
         // persiapan (membaca gambar dan mengambil bingkai video tempelan) di latar belakang
         Thread {
             try {
-                val builtParts = core.prepare(v, seg, segS, segE, segP)
+                val builtParts = core.prepare(v, seg, segS, segE, segP, segT)
 
                 h.post {
                     if (finished || cancelled) return@post
@@ -341,7 +342,6 @@ class ProcessService : Service() {
         return START_NOT_STICKY
     }
 
-    private fun buildEditedAll(a: Long, b: Long, no: Int, sp: Long = 100L) = core.buildEditedAll(a, b, no, sp)
 
     private fun audioSequence(a: Aud, partStart: Long, partMs: Long) = core.audioSequence(a, partStart, partMs)
 
@@ -370,7 +370,7 @@ class ProcessService : Service() {
         curPct = 0
         update()
 
-        val items = clips.flatMap { c -> buildEditedAll(c[0], c[1], no, AudioPlan.speedPct(c)) }
+        val items = core.buildPart(clips, no)
         val partMs = clips.sumOf { AudioPlan.outLen(it) }
 
         val partStart = parts.take(idx).sumOf { p -> p.sumOf { AudioPlan.outLen(it) } }

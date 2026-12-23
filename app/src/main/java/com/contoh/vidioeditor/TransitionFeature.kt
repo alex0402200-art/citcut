@@ -61,10 +61,21 @@ import java.io.FileOutputStream
 // Fitur transisi antar klip.
 // Semua fungsi di sini adalah bagian dari MainActivity (extension), jadi bisa memakai datanya langsung.
 
+/** Transisi disimpan di tiap potongan (angka ke-4), jadi daftar lama per klip tidak dipakai lagi. */
 internal fun MainActivity.syncTrans() {
-    while (trans.size < clips.size - 1) trans.add("none")
-    while (trans.size > maxOf(0, clips.size - 1)) trans.removeAt(trans.size - 1)
-    trim.joins = BooleanArray(trans.size) { trans[it] != "none" }
+    trans.clear()
+    trim.joins = BooleanArray(maxOf(0, segs.size - 1)) { AudioPlan.trCode(segs[it + 1]) != 0L }
+}
+
+/** Id transisi di sambungan [j] (antara potongan j dan j+1). */
+internal fun MainActivity.joinId(j: Int): String =
+    if (j + 1 in segs.indices) TransFx.defs[AudioPlan.trCode(segs[j + 1]).toInt().coerceIn(0, TransFx.defs.size - 1)].id else "none"
+
+internal fun MainActivity.setJoin(j: Int, id: String) {
+    if (j + 1 !in segs.indices) return
+    val code = TransFx.defs.indexOfFirst { it.id == id }.coerceAtLeast(0).toLong()
+    val o = segs[j + 1]
+    segs[j + 1] = longArrayOf(o[0], o[1], AudioPlan.speedPct(o), code)
 }
 
 internal fun MainActivity.trIcon(id: String): Int = when (id) {
@@ -81,7 +92,7 @@ internal fun MainActivity.trIcon(id: String): Int = when (id) {
 }
 
 internal fun MainActivity.openTrans(j: Int) {
-    if (j !in trans.indices) return
+    if (j !in 0 until segs.size - 1) return
     pauseIfPlaying()
     selSeg = -1
     selAudio = null
@@ -94,7 +105,7 @@ internal fun MainActivity.openTrans(j: Int) {
     trOpen = true
     updateBottom()
     updateInfo()
-    Toast.makeText(this, "Sambungan klip " + (j + 1) + " dan " + (j + 2), Toast.LENGTH_SHORT).show()
+    Toast.makeText(this, "Sambungan bagian " + (j + 1) + " dan " + (j + 2), Toast.LENGTH_SHORT).show()
 }
 
 internal fun MainActivity.closeTrans() {
@@ -104,7 +115,7 @@ internal fun MainActivity.closeTrans() {
 }
 
 internal fun MainActivity.onTransKey(key: String, anchor: View) {
-    if (trJoin !in trans.indices) {
+    if (trJoin !in 0 until segs.size - 1) {
         closeTrans()
         return
     }
@@ -118,18 +129,18 @@ internal fun MainActivity.onTransKey(key: String, anchor: View) {
             showPopup(anchor, "dur", v, 84)
         }
         "all" -> {
-            val id = trans[trJoin]
-            for (k in trans.indices) trans[k] = id
-            syncTrans()
+            val id = joinId(trJoin)
+            for (k in 0 until segs.size - 1) setJoin(k, id)
+            syncSegs()
             saveProject()
             Toast.makeText(this, "Diterapkan ke semua sambungan", Toast.LENGTH_SHORT).show()
         }
         else -> {
             val defs = TransFx.inCat(key)
-            val cur = defs.indexOfFirst { it.id == trans[trJoin] }
+            val cur = defs.indexOfFirst { it.id == joinId(trJoin) }
             val v = pickerView(defs.map { PickRow(trIcon(it.id), it.name) }, cur) { i ->
-                trans[trJoin] = defs[i].id
-                syncTrans()
+                setJoin(trJoin, defs[i].id)
+                syncSegs()
                 saveProject()
                 replayTrans()
             }
@@ -141,15 +152,21 @@ internal fun MainActivity.onTransKey(key: String, anchor: View) {
 /** Putar contoh transisi di sambungan yang dipilih, lalu berhenti sendiri. */
 internal fun MainActivity.replayTrans() {
     val j = trJoin
-    if (j !in trans.indices || j + 1 >= clips.size) return
-    val half = minOf(trMs / 2L, clips[j].dur / 2L, clips[j + 1].dur / 2L)
-    val t0 = (clipStart(j + 1) - half - 600L).coerceAtLeast(0L)
+    if (j !in 0 until segs.size - 1) return
+    val outAt = AudioPlan.outOf(segs, segs[j + 1][0])
+    val half = minOf(trMs / 2L, 800L)
+    val t0 = AudioPlan.srcOf(segs, (outAt - half - 600L).coerceAtLeast(0L))
     val tok = ++previewTok
     pauseIfPlaying()
     seekTo(t0)
     showPos(t0)
-    togglePlay()
-    ui.postDelayed({ if (tok == previewTok && uiPlaying) pauseIfPlaying() }, half * 2L + 1400L)
+    // beri waktu resep baru terpasang sebelum diputar
+    ui.postDelayed({
+        if (tok == previewTok) {
+            togglePlay()
+            ui.postDelayed({ if (tok == previewTok && uiPlaying) pauseIfPlaying() }, half * 2L + 1400L)
+        }
+    }, 1000L)
 }
 
 /** Transisi sudah ada di resep GPU (sama dengan ekspor). */

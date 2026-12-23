@@ -62,15 +62,17 @@ internal fun MainActivity.moveClip(dir: Int) {
     for (sg in segs) {
         var a = sg[0]
         val sp = AudioPlan.speedPct(sg)
+        var code = AudioPlan.trCode(sg)
         for (c in cuts) {
             if (c > a && c < sg[1]) {
-                pieces.add(longArrayOf(a, c, sp))
+                pieces.add(longArrayOf(a, c, sp, code))
+                code = 0L
                 a = c
             }
         }
-        pieces.add(longArrayOf(a, sg[1], sp))
+        pieces.add(longArrayOf(a, sg[1], sp, code))
     }
-    val mapped = pieces.map { longArrayOf(fs(it[0]), fe(it[1]), it[2]) }.sortedBy { it[0] }
+    val mapped = pieces.map { longArrayOf(fs(it[0]), fe(it[1]), it[2], it[3]) }.sortedBy { it[0] }
 
     history.clear()
     redoStack.clear()

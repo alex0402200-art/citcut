@@ -21,14 +21,18 @@ internal fun speedTag(pct: Long): String {
 
 internal fun segToJson(sg: LongArray): JSONArray {
     val a = JSONArray().put(sg[0]).put(sg[1])
-    if (AudioPlan.speedPct(sg) != 100L) a.put(AudioPlan.speedPct(sg))
+    val code = AudioPlan.trCode(sg)
+    if (AudioPlan.speedPct(sg) != 100L || code != 0L) a.put(AudioPlan.speedPct(sg))
+    if (code != 0L) a.put(code)
     return a
 }
 
 /** Selalu tiga angka: awal, akhir, kecepatan (100 kalau proyek lama tidak menyimpannya). */
 internal fun segFromJson(a: JSONArray): LongArray {
     val sp = if (a.length() > 2) a.optLong(2, 100L) else 100L
-    return longArrayOf(a.optLong(0), a.optLong(1), if (sp in 10L..1000L) sp else 100L)
+    val code = if (a.length() > 3) a.optLong(3, 0L) else 0L
+    return longArrayOf(a.optLong(0), a.optLong(1), if (sp in 10L..1000L) sp else 100L,
+        if (code in 1L until TransFx.defs.size.toLong()) code else 0L)
 }
 
 internal fun MainActivity.showSpeed(anchor: View) {
@@ -49,7 +53,7 @@ internal fun MainActivity.applySpeed(i: Int, pct: Int) {
     pauseIfPlaying()
     pushHistory()
     val sg = segs[i]
-    segs[i] = longArrayOf(sg[0], sg[1], pct.toLong())
+    segs[i] = longArrayOf(sg[0], sg[1], pct.toLong(), AudioPlan.trCode(sg))
     curSpeedPct = 100L
     syncSegs()
     refreshTints()

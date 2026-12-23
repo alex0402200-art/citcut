@@ -603,7 +603,7 @@ class MainActivity : AppCompatActivity() {
             pushHistory()
         }
         trim.onTrim = { idx, s0, e0, which ->
-            if (idx in segs.indices) segs[idx] = longArrayOf(s0, e0, AudioPlan.speedPct(segs[idx]))
+            if (idx in segs.indices) segs[idx] = longArrayOf(s0, e0, AudioPlan.speedPct(segs[idx]), AudioPlan.trCode(segs[idx]))
             seekTo(if (which == 1) s0 else e0)
             updateInfo()
         }

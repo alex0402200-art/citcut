@@ -151,14 +151,14 @@ class GpuPreview(private val act: MainActivity) {
                 c.withDurations = true
                 c.configure(i)
                 // satu bagian saja: seluruh garis waktu yang dipakai
-                val parts = c.prepare(v, 36_000_000L, segS, segE, segP)
+                val parts = c.prepare(v, 36_000_000L, segS, segE, segP, i.getLongArrayExtra("segT"))
                 if (myGen != gen) {
                     c.closeDecoders()
                     newFiles.forEach { it.delete() }
                     return@Thread
                 }
                 val clips = parts.firstOrNull() ?: emptyList()
-                val items = clips.flatMap { s -> c.buildEditedAll(s[0], s[1], 1, AudioPlan.speedPct(s)) }
+                val items = c.buildPart(clips, 1)
                 val partMs = clips.sumOf { AudioPlan.outLen(it) }
                 val sounds = c.auds.mapNotNull { c.audioSequence(it, 0L, partMs) }
                 val seqs = mutableListOf(EditedMediaItemSequence(items, false))

@@ -104,6 +104,7 @@ internal fun MainActivity.restoreSegs(h: List<LongArray>) {
 }
 
 internal fun MainActivity.syncSegs() {
+    syncTrans()
     trim.setSegments(segs, selSeg)
     updateBottom()
     updateInfo()
@@ -167,8 +168,8 @@ internal fun MainActivity.splitHere() {
     pushHistory()
     val sg = segs[i]
     val sp = AudioPlan.speedPct(sg)
-    segs[i] = longArrayOf(sg[0], p, sp)
-    segs.add(i + 1, longArrayOf(p, sg[1], sp))
+    segs[i] = longArrayOf(sg[0], p, sp, AudioPlan.trCode(sg))
+    segs.add(i + 1, longArrayOf(p, sg[1], sp, 0L))
     selSeg = i
     syncSegs()
 }
