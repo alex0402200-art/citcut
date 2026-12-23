@@ -176,7 +176,6 @@ class GpuPreview(private val act: MainActivity) {
         if (act.exporting) return
         val v: Uri = act.videoUri ?: return
         if (!act.segsReady || act.segs.isEmpty()) return
-        val myGen = ++gen
         val i: Intent = try {
             act.buildJobIntent(v).apply { putExtra("q", if (weakDevice()) 3 else 0) }
         } catch (e: Exception) {
@@ -189,11 +188,13 @@ class GpuPreview(private val act: MainActivity) {
             return
         }
         forceNext = false
+        val myGen = ++gen
         buildKey = key
         building = true
         // edit saat sedang memutar: lanjut dari posisi sekarang, bukan dari posisi lama
         if (ready && playing) reqSrc = AudioPlan.srcOf(act.segs, outPos())
 
+        val segS = i.getLongArrayExtra("segS")
         val segE = i.getLongArrayExtra("segE")
         val segP = i.getLongArrayExtra("segP")
         val app = act.applicationContext
