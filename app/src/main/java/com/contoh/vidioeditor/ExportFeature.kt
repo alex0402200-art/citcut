@@ -200,7 +200,12 @@ internal fun MainActivity.keep(u: Uri) {
 }
 
 internal fun MainActivity.show(t: String, p: Int, m: Int, fin: Boolean) {
+    val was = exporting
     exporting = !fin
+    // pratinjau dilepas selama ekspor supaya tidak berebut dekoder dan GPU; dibuat lagi setelah selesai
+    if (pvReady) {
+        if (!fin) pv.suspend() else if (was) pv.rebuildNow()
+    }
     if (lockOverlayReady) lockOverlay.visibility = if (fin) View.GONE else View.VISIBLE
     status.text = t
     status.visibility = if (t.isEmpty()) View.GONE else View.VISIBLE

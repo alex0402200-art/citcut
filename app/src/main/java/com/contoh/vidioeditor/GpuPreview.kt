@@ -128,8 +128,28 @@ class GpuPreview(private val act: MainActivity) {
         ui.postDelayed(rebuildRun, delayMs)
     }
 
+    /** Ekspor berjalan: lepas pemutar dan tahan pembuatan resep. */
+    fun suspend() {
+        ui.removeCallbacks(rebuildRun)
+        gen++
+        wantPlay = false
+        val old = player
+        player = null
+        ready = false
+        if (old != null) {
+            try {
+                curListener?.let { old.removeListener(it) }
+                old.playWhenReady = false
+                old.release()
+            } catch (_: Exception) {}
+        }
+        core?.closeDecoders()
+        core = null
+    }
+
     fun rebuildNow() {
         ui.removeCallbacks(rebuildRun)
+        if (act.exporting) return
         val v: Uri = act.videoUri ?: return
         if (!act.segsReady || act.segs.isEmpty()) return
         val myGen = ++gen
