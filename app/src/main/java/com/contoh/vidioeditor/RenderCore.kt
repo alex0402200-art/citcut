@@ -578,11 +578,14 @@ internal class RenderCore(private val ctx: Context) {
         if (code in 1L until TransFx.defs.size.toLong()) TransFx.defs[code.toInt()].id else null
 
     /** Item untuk satu bagian hasil. Transisi di sambungan antar potongan: keluar dari yang sebelumnya, masuk ke yang sesudahnya. */
+    /** Mode aman (percobaan ulang setelah gagal): tanpa efek transisi antar potongan. */
+    var safeMode = false
+
     fun buildPart(clips: List<LongArray>, no: Int): List<EditedMediaItem> {
         val out = ArrayList<EditedMediaItem>()
         for ((i, c) in clips.withIndex()) {
-            val en = if (i > 0) trId(AudioPlan.trCode(c)) else null
-            val ex = if (i + 1 < clips.size) trId(AudioPlan.trCode(clips[i + 1])) else null
+            val en = if (i > 0 && !safeMode) trId(AudioPlan.trCode(c)) else null
+            val ex = if (i + 1 < clips.size && !safeMode) trId(AudioPlan.trCode(clips[i + 1])) else null
             out.addAll(buildEditedAll(c[0], c[1], no, AudioPlan.speedPct(c), en, ex))
         }
         return out

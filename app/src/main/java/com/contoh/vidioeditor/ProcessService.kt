@@ -370,6 +370,7 @@ class ProcessService : Service() {
         curPct = 0
         update()
 
+        core.safeMode = retry >= 2
         val items = core.buildPart(clips, no)
         val partMs = clips.sumOf { AudioPlan.outLen(it) }
 
@@ -429,13 +430,14 @@ class ProcessService : Service() {
 
                 override fun onError(c: Composition, r: ExportResult, e: ExportException) {
                     // gangguan sesaat (misal codec direbut saat pindah ke Home): coba lagi episode yang sama
-                    if (!cancelled && !finished && retry < 2) {
+                    if (!cancelled && !finished && retry < 3) {
                         retry++
                         currentOut?.delete()
                         h.postDelayed({ if (!cancelled && !finished) next() }, 3000L)
                         return
                     }
-                    errorMsg = "Gagal di episode $no: ${e.errorCodeName} - ${e.message}"
+                    val sisa = try { android.os.StatFs(cacheDir.absolutePath).availableBytes / 1048576L } catch (_: Throwable) { -1L }
+                    errorMsg = "Gagal di episode $no: ${e.errorCodeName} - ${e.message} (potongan ${clips.size}, penyimpanan kosong ${sisa} MB, penyebab: ${e.cause?.javaClass?.simpleName}: ${e.cause?.message})"
                     renderDone = true
                     checkDone()
                 }
