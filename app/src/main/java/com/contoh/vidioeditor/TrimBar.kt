@@ -212,9 +212,34 @@ class TrimBar(ctx: Context) : View(ctx) {
         if (y > rulerH + trackH + 4f * dp || y < 0f) return -1
         val starts = clipStarts
         for (k in 1 until starts.size) {
-            if (abs(x - vx(starts[k])) <= 18f * dp) return k - 1
+            val at = joinPos(k)
+            if (at >= 0L && abs(x - vx(at)) <= 18f * dp) return k - 1
         }
         return -1
+    }
+
+    private fun clipEndAt(k: Int): Long = if (k + 1 < clipStarts.size) clipStarts[k + 1] else durationMs
+
+    /** Awal bagian pertama yang masih dipakai di klip [k], atau -1 kalau klip itu sudah habis dipotong. */
+    private fun firstKept(k: Int): Long {
+        if (k !in clipStarts.indices) return -1L
+        val s0 = clipStarts[k]
+        val e0 = clipEndAt(k)
+        var best = -1L
+        for (sg in segs) {
+            if (sg[1] > s0 && sg[0] < e0) {
+                val a = maxOf(sg[0], s0)
+                if (best < 0L || a < best) best = a
+            }
+        }
+        return best
+    }
+
+    /** Letak tombol transisi antara klip [k]-1 dan [k]; -1 = tidak ada (salah satu klipnya sudah habis dihapus). */
+    private fun joinPos(k: Int): Long {
+        if (k < 1) return -1L
+        if (firstKept(k - 1) < 0L) return -1L
+        return firstKept(k)
     }
 
     private fun onBlock(i: Int, x: Float): Boolean =
@@ -477,7 +502,9 @@ class TrimBar(ctx: Context) : View(ctx) {
         // tombol transisi di tiap sambungan klip
         val starts = clipStarts
         for (k in 1 until starts.size) {
-            val cx = vx(starts[k])
+            val at = joinPos(k)
+            if (at < 0L) continue
+            val cx = vx(at)
             if (cx < -14f * dp || cx > w + 14f * dp) continue
             val cy = (trackTop + trackBot) / 2f
             val on = (k - 1) < joins.size && joins[k - 1]

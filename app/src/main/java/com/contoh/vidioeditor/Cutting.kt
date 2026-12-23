@@ -177,7 +177,12 @@ internal fun MainActivity.deleteSel() {
     val i = selSeg
     if (i < 0 || i >= segs.size) return
     if (segs.size == 1) {
-        Toast.makeText(this, "Minimal harus ada satu bagian video", Toast.LENGTH_SHORT).show()
+        AlertDialog.Builder(this, R.style.CitcutDialog)
+            .setTitle("Kosongkan proyek?")
+            .setMessage("Ini bagian video terakhir. Kalau dihapus, semua klip dikeluarkan dan kamu mulai dari awal. Teks dan lapisan tetap ada.")
+            .setPositiveButton("Kosongkan") { _, _ -> clearMedia() }
+            .setNegativeButton("Batal", null)
+            .show()
         return
     }
     pushHistory()

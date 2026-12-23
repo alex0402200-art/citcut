@@ -210,17 +210,24 @@ class MainActivity : AppCompatActivity() {
 
     // ---------- Pemilih file ----------
 
-    internal val pickVideo = registerForActivityResult(ActivityResultContracts.OpenDocument()) {
-        if (it != null) {
-            keep(it)
-            loadVideo(it, true)
+    // boleh memilih beberapa video sekaligus: yang pertama jadi klip utama, sisanya ditambahkan berurutan
+    internal val pickVideo = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { list ->
+        if (!list.isNullOrEmpty()) {
+            keep(list[0])
+            loadVideo(list[0], true)
+            for (k in 1 until list.size) {
+                keep(list[k])
+                appendVideo(list[k])
+            }
         }
     }
 
-    internal val pickAppend = registerForActivityResult(ActivityResultContracts.OpenDocument()) {
-        if (it != null) {
-            keep(it)
-            appendVideo(it)
+    internal val pickAppend = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { list ->
+        if (!list.isNullOrEmpty()) {
+            for (u in list) {
+                keep(u)
+                appendVideo(u)
+            }
         }
     }
 
@@ -794,6 +801,7 @@ class MainActivity : AppCompatActivity() {
             addBack(this) { clearSelection() }
             addView(tool(Ikon.CUT, "Potong") { splitHere() }.first, lp(0, WRAP, 1f))
             addView(tool(Ikon.SPEED, "Kecepatan") { showSpeed(bottomClip) }.first, lp(0, WRAP, 1f))
+            addView(tool(Ikon.E_LEFT, "Urutan") { showClipOrder() }.first, lp(0, WRAP, 1f))
             addView(tCrop.first, lp(0, WRAP, 1f))
             addView(tFilter.first, lp(0, WRAP, 1f))
             addView(tVol.first, lp(0, WRAP, 1f))

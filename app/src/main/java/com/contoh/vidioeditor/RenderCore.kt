@@ -567,16 +567,27 @@ internal class RenderCore(private val ctx: Context) {
         val list = vclips
         if (list.size <= 1) return listOf(buildEdited(video!!, 0L, a, b, no, null, null, sp))
         val out = ArrayList<EditedMediaItem>()
+        val los = LongArray(list.size)
+        val his = LongArray(list.size)
+        val has = BooleanArray(list.size)
         for ((k, c) in list.withIndex()) {
+            los[k] = maxOf(a, c.second)
+            his[k] = minOf(b, c.second + c.third)
+            has[k] = his[k] - los[k] >= 100L
+        }
+        for ((k, c) in list.withIndex()) {
+            if (!has[k]) continue
             val u = c.first
             val s = c.second
             val d = c.third
-            val lo = maxOf(a, s)
-            val hi = minOf(b, s + d)
-            // transisi hanya di potongan yang benar-benar menyentuh ujung klip
-            val ex = if (k < list.size - 1 && hi >= s + d - 50L) trans.getOrNull(k) else null
-            val en = if (k > 0 && lo <= s + 50L) trans.getOrNull(k - 1) else null
-            if (hi - lo >= 100L) out.add(buildEdited(u, s, lo, hi, no, ex, en, sp))
+            val lo = los[k]
+            val hi = his[k]
+            // transisi hanya kalau kedua klip tetangga benar-benar ada dan menyentuh sambungannya
+            val ex = if (k < list.size - 1 && has[k + 1] && hi >= s + d - 50L && los[k + 1] <= list[k + 1].second + 50L)
+                trans.getOrNull(k) else null
+            val en = if (k > 0 && has[k - 1] && lo <= s + 50L && his[k - 1] >= list[k - 1].second + list[k - 1].third - 50L)
+                trans.getOrNull(k - 1) else null
+            out.add(buildEdited(u, s, lo, hi, no, ex, en, sp))
         }
         if (out.isEmpty()) out.add(buildEdited(list[0].first, 0L, a, b, no, null, null, sp))
         return out

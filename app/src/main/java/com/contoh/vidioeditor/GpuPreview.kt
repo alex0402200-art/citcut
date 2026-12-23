@@ -61,10 +61,26 @@ class GpuPreview(private val act: MainActivity) {
     private val rebuildRun = Runnable { rebuildNow() }
 
     private var curListener: Player.Listener? = null
+    private var retries = 0
+
+    /** Galat dicoba lagi diam-diam dua kali (biasanya karena pemutar lama belum selesai dilepas); baru ditampilkan kalau tetap gagal. */
+    private fun fail(msg: String) {
+        ready = false
+        if (retries < 2) {
+            retries++
+            error = null
+            ui.removeCallbacks(rebuildRun)
+            ui.postDelayed(rebuildRun, 700L)
+            return
+        }
+        error = msg
+        onError?.invoke(msg)
+    }
 
     /** Pendengar per pemutar: galat dari pemutar lama yang sedang dilepas diabaikan. */
     private fun makeListener(owner: () -> CompositionPlayer?) = object : Player.Listener {
         override fun onPlaybackStateChanged(state: Int) {
+            if (state == Player.STATE_READY && owner() === player) retries = 0
             if (state == Player.STATE_ENDED && owner() === player) {
                 ended = true
                 wantPlay = false
@@ -74,9 +90,7 @@ class GpuPreview(private val act: MainActivity) {
 
         override fun onPlayerError(e: PlaybackException) {
             if (owner() !== player) return
-            error = "${e.errorCodeName}: ${e.message}\n" + causeText(e)
-            ready = false
-            onError?.invoke(error ?: "galat")
+            fail("${e.errorCodeName}: ${e.message}\n" + causeText(e))
         }
     }
 
@@ -109,6 +123,7 @@ class GpuPreview(private val act: MainActivity) {
 
     /** Jadwalkan pembuatan ulang resep (ditunda supaya perubahan beruntun hanya sekali). */
     fun schedule(delayMs: Long = 800L) {
+        retries = 0
         ui.removeCallbacks(rebuildRun)
         ui.postDelayed(rebuildRun, delayMs)
     }
@@ -161,11 +176,7 @@ class GpuPreview(private val act: MainActivity) {
                 c.closeDecoders()
                 newFiles.forEach { it.delete() }
                 ui.post {
-                    if (myGen == gen) {
-                        error = "${e.javaClass.simpleName}: ${e.message}\n" + causeText(e)
-                        ready = false
-                        onError?.invoke(error ?: "galat")
-                    }
+                    if (myGen == gen) fail("${e.javaClass.simpleName}: ${e.message}\n" + causeText(e))
                 }
             }
         }.start()
@@ -200,9 +211,7 @@ class GpuPreview(private val act: MainActivity) {
             p.volume = vol
             p.playWhenReady = keepPlay
         } catch (e: Throwable) {
-            error = "${e.javaClass.simpleName}: ${e.message}\n" + causeText(e)
-            ready = false
-            onError?.invoke(error ?: "galat")
+            fail("${e.javaClass.simpleName}: ${e.message}\n" + causeText(e))
             return
         }
         // buang bahan resep lama setelah yang baru terpasang
@@ -239,6 +248,19 @@ class GpuPreview(private val act: MainActivity) {
     fun setVolume(f: Float) {
         vol = f
         try { player?.volume = f } catch (_: Exception) {}
+    }
+
+    /** Proyek dikosongkan: hentikan dan buang pemutar. */
+    fun clear() {
+        ui.removeCallbacks(rebuildRun)
+        gen++
+        wantPlay = false
+        ended = false
+        error = null
+        reqSrc = 0L
+        try { player?.release() } catch (_: Exception) {}
+        player = null
+        ready = false
     }
 
     fun release() {
