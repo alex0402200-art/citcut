@@ -62,6 +62,12 @@ android {
     }
 
     buildTypes {
+        // APK debug dari GitHub juga memakai kunci tetap dari Secrets, supaya versi baru bisa menimpa yang lama tanpa copot (proyek tidak hilang)
+        debug {
+            if (hasValidSigningProps) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
         release {
             if (hasValidSigningProps) {
                 signingConfig = signingConfigs.getByName("release")
