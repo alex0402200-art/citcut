@@ -578,7 +578,7 @@ internal class RenderCore(private val ctx: Context) {
         if (code in 1L until TransFx.defs.size.toLong()) TransFx.defs[code.toInt()].id else null
 
     /** Item untuk satu bagian hasil. Transisi di sambungan antar potongan: keluar dari yang sebelumnya, masuk ke yang sesudahnya. */
-    /** Mode aman (percobaan ulang setelah gagal): tanpa efek transisi antar potongan. */
+    /** Mode aman (percobaan ulang setelah gagal): tanpa transisi antar potongan dan tanpa penurun fps ke 30. */
     var safeMode = false
 
     fun buildPart(clips: List<LongArray>, no: Int): List<EditedMediaItem> {
@@ -679,7 +679,7 @@ internal class RenderCore(private val ctx: Context) {
         val fx = mutableListOf<Effect>()
         // kecepatan paling awal, supaya efek sesudahnya memakai waktu hasil
         if (sp != 100L) fx.add(SpeedChangeEffect(sp / 100f))
-        if (dropTo30) fx.add(FrameDropEffect.createDefaultFrameDropEffect(30f))
+        if (dropTo30 && !safeMode) fx.add(FrameDropEffect.createDefaultFrameDropEffect(30f))
         if (tb != null) {
             // 1) video diisi penuh ke ukuran kotak template (cara yang sama dengan ekspor biasa)
             val wpx = (((tplR - tplL) * outW).toInt().coerceAtLeast(2)) and 1.inv()
