@@ -126,7 +126,7 @@ class Ikon(ctx: Context, t: Int) : View(ctx) {
         fun ln(x1: Float, y1: Float, x2: Float, y2: Float) = c.drawLine(x(x1), y(y1), x(x2), y(y2), p)
 
         p.color = tint
-        p.strokeWidth = s * 0.09f
+        p.strokeWidth = s * 0.06f
         p.strokeCap = Paint.Cap.ROUND
         p.strokeJoin = Paint.Join.ROUND
 

@@ -100,7 +100,7 @@ class HomeActivity : AppCompatActivity() {
                     text = "citcut"
                     textSize = 22f
                     setTextColor(Color.WHITE)
-                    setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL))
+                    setTypeface(Typeface.create("sans-serif", Typeface.NORMAL))
                 }, lp(0, WRAP, 1f).apply { setMargins(dp(10), 0, 0, 0) })
                 addView(gear, lp(dp(44), dp(44)))
             },
@@ -125,7 +125,7 @@ class HomeActivity : AppCompatActivity() {
                 text = "Mulai Mengedit\ndengan citcut"
                 textSize = 19f
                 setTextColor(Color.WHITE)
-                setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL))
+                setTypeface(Typeface.create("sans-serif", Typeface.NORMAL))
             })
             addView(TextView(this@HomeActivity).apply {
                 text = "Buat video luar biasa dengan\nalat profesional."
@@ -159,7 +159,7 @@ class HomeActivity : AppCompatActivity() {
                 text = label
                 textSize = 13.5f
                 setTextColor(Color.WHITE)
-                setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL))
+                setTypeface(Typeface.create("sans-serif", Typeface.NORMAL))
                 gravity = Gravity.CENTER
                 setPadding(0, dp(4), 0, 0)
             })
@@ -215,7 +215,7 @@ class HomeActivity : AppCompatActivity() {
                     text = "Proyek Terbaru"
                     textSize = 17f
                     setTextColor(Color.WHITE)
-                    setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL))
+                    setTypeface(Typeface.create("sans-serif", Typeface.NORMAL))
                 }, lp(0, WRAP, 1f))
                 addView(TextView(this@HomeActivity).apply {
                     text = "Lihat Semua  ›"
@@ -288,7 +288,7 @@ class HomeActivity : AppCompatActivity() {
                     text = j.optString("name", "").ifBlank { "Proyek tanpa nama" }
                     textSize = 14f
                     setTextColor(Color.WHITE)
-                    setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL))
+                    setTypeface(Typeface.create("sans-serif", Typeface.NORMAL))
                     maxLines = 1
                     ellipsize = android.text.TextUtils.TruncateAt.END
                 })

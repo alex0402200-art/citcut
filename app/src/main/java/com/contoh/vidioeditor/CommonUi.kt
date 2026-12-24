@@ -43,7 +43,7 @@ object CU {
         text = t
         textSize = size
         setTextColor(Color.parseColor(color))
-        if (bold) setTypeface(null, Typeface.BOLD)
+        if (bold) setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL))
     }
 
     fun label(c: Context, t: String) = text(c, t, 13f, MUTED, true)
@@ -62,7 +62,7 @@ object CU {
     fun primary(c: Context, t: String, onClick: () -> Unit) = TextView(c).apply {
         text = t
         textSize = 16f
-        setTypeface(null, Typeface.BOLD)
+        setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL))
         setTextColor(Color.parseColor("#04121A"))
         gravity = Gravity.CENTER
         background = GradientDrawable(
@@ -76,7 +76,7 @@ object CU {
     fun outline(c: Context, t: String, color: String = ACCENT, onClick: () -> Unit) = TextView(c).apply {
         text = t
         textSize = 14f
-        setTypeface(null, Typeface.BOLD)
+        setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL))
         setTextColor(Color.parseColor(color))
         gravity = Gravity.CENTER
         background = box(c, "#00000000", 10, color)

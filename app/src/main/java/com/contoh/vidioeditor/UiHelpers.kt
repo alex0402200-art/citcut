@@ -219,8 +219,9 @@ internal fun MainActivity.tool(type: Int, label: String, onClick: () -> Unit): P
         addView(
             TextView(self).apply {
                 text = label
-                textSize = 11f
-                setTextColor(Color.parseColor("#A1A1A6"))
+                textSize = 10f
+                typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+                setTextColor(Color.parseColor("#B8B8BD"))
                 gravity = Gravity.CENTER
                 maxLines = 1
             },
