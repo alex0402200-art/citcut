@@ -13,6 +13,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupMenu
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -25,8 +26,6 @@ import androidx.core.view.WindowInsetsCompat
 class HomeActivity : AppCompatActivity() {
     private val tiktokUrl = "https://www.tiktok.com/@kotokostore0?_r=1&_t=ZS-9AnoX312rgc"
     private val supportUrl = "https://sociabuzz.com/bangudin0402/support"
-
-    private lateinit var projSub: TextView
 
     private val pickTree = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { u ->
         if (u != null) {
@@ -51,6 +50,18 @@ class HomeActivity : AppCompatActivity() {
         setStroke(dp(2), Color.parseColor(stroke))
     }
 
+    private lateinit var recentBox: LinearLayout
+
+    private val bgDark = "#0B0E1A"
+    private val card = "#1C1F2E"
+    private val purple = "#6D2BFF"
+
+    private fun fill(color: String, r: Int, stroke: String? = null) = GradientDrawable().apply {
+        setColor(Color.parseColor(color))
+        cornerRadius = dp(r).toFloat()
+        if (stroke != null) setStroke(dp(1), Color.parseColor(stroke))
+    }
+
     override fun onCreate(s: Bundle?) {
         super.onCreate(s)
         supportActionBar?.hide()
@@ -60,174 +71,309 @@ class HomeActivity : AppCompatActivity() {
 
         val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
         val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
-        val wPx = resources.displayMetrics.widthPixels
 
-        val frame = FrameLayout(this).apply { setBackgroundColor(Color.parseColor("#03050A")) }
-        frame.addView(HomeGlow(this), FrameLayout.LayoutParams(MATCH, MATCH))
-        frame.addView(
-            ImageView(this).apply {
-                setImageResource(R.drawable.home_reel)
-                scaleType = ImageView.ScaleType.FIT_XY
-            },
-            FrameLayout.LayoutParams(MATCH, (wPx * 602f / 838f).toInt()).apply { topMargin = (wPx * 240f / 838f).toInt() }
-        )
-        frame.addView(
-            ImageView(this).apply {
-                setImageResource(R.drawable.home_strip)
-                scaleType = ImageView.ScaleType.FIT_XY
-            },
-            FrameLayout.LayoutParams(MATCH, (wPx * 331f / 838f).toInt(), Gravity.BOTTOM)
-        )
-
-        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(8), dp(16), dp(24))
+        }
 
         // ---- Atas: ikon, nama, dan pengaturan ----
         val appIcon = ImageView(this).apply {
             setImageResource(R.drawable.citcut_icon)
             scaleType = ImageView.ScaleType.FIT_CENTER
-            background = CU.box(this@HomeActivity, "#0A0F1E", 12, "#2A3550")
             outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+            background = fill("#0A0F1E", 10)
             clipToOutline = true
             contentDescription = "citcut"
         }
-        val logoText = TextView(this).apply {
-            text = "citcut"
-            textSize = 26f
-            setTextColor(Color.WHITE)
-            setTypeface(null, Typeface.BOLD_ITALIC)
-        }
         val gear = Ikon(this, Ikon.GEAR).apply {
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(Color.parseColor("#0B1020"))
-                setStroke(dp(1), Color.parseColor("#2A3550"))
-            }
             tooltipText = "Pengaturan"
             contentDescription = "Pengaturan"
             setOnClickListener { showMenu(this) }
         }
-        val top = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            addView(appIcon, lp(dp(48), dp(48)))
-            addView(logoText, lp(0, WRAP, 1f).apply { setMargins(dp(14), 0, 0, 0) })
-            addView(gear, lp(dp(46), dp(46)))
+        col.addView(
+            LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(appIcon, lp(dp(40), dp(40)))
+                addView(TextView(this@HomeActivity).apply {
+                    text = "citcut"
+                    textSize = 28f
+                    setTextColor(Color.WHITE)
+                    setTypeface(null, Typeface.BOLD)
+                }, lp(0, WRAP, 1f).apply { setMargins(dp(12), 0, 0, 0) })
+                addView(gear, lp(dp(44), dp(44)))
+            },
+            lp(MATCH, WRAP).apply { setMargins(dp(4), dp(4), dp(4), dp(14)) }
+        )
+
+        // ---- Spanduk ----
+        val banner = FrameLayout(this).apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.parseColor("#3A1B9A"), Color.parseColor("#6D2BFF"), Color.parseColor("#2A1380"))
+            ).apply { cornerRadius = dp(22).toFloat() }
         }
-        col.addView(top, lp(MATCH, WRAP).apply { setMargins(dp(20), dp(12), dp(20), 0) })
+        banner.addView(
+            Ikon(this, Ikon.CLAPPER).apply { tint = Color.parseColor("#C9B2FF") },
+            FrameLayout.LayoutParams(dp(110), dp(110), Gravity.END or Gravity.CENTER_VERTICAL).apply { rightMargin = dp(16) }
+        )
+        val bannerText = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(20), dp(20), dp(20))
+            addView(TextView(this@HomeActivity).apply {
+                text = "Mulai Mengedit\ndengan citcut"
+                textSize = 24f
+                setTextColor(Color.WHITE)
+                setTypeface(null, Typeface.BOLD)
+            })
+            addView(TextView(this@HomeActivity).apply {
+                text = "Buat video luar biasa dengan\nalat profesional."
+                textSize = 13f
+                setTextColor(Color.parseColor("#D3C6FF"))
+                setPadding(0, dp(8), 0, dp(14))
+            })
+            addView(TextView(this@HomeActivity).apply {
+                text = "Pelajari Lebih Lanjut  ›"
+                textSize = 13f
+                setTextColor(Color.WHITE)
+                background = fill("#00000000", 20, "#FFFFFF")
+                setPadding(dp(16), dp(8), dp(16), dp(8))
+                isClickable = true
+                setOnClickListener { showTutorial() }
+            }, lp(WRAP, WRAP))
+        }
+        banner.addView(bannerText, FrameLayout.LayoutParams(dp(250), WRAP))
+        col.addView(banner, lp(MATCH, WRAP))
 
-        col.addView(View(this), lp(MATCH, 0, 0.36f))
-
-        // ---- Dua tombol bulat: Buat Proyek dan Template ----
-        fun ring(icon: Int, label: String, onClick: () -> Unit) = LinearLayout(this).apply {
+        // ---- Dua tombol besar ----
+        fun big(icon: Int, label: String, bg: String, onClick: () -> Unit) = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            background = RingDrawable(this@HomeActivity)
+            background = fill(bg, 18)
             isClickable = true
             contentDescription = label
             setOnClickListener { onClick() }
-            addView(Ikon(this@HomeActivity, icon), lp(dp(40), dp(40)))
+            addView(Ikon(this@HomeActivity, icon), lp(dp(34), dp(34)))
+            addView(TextView(this@HomeActivity).apply {
+                text = label
+                textSize = 16f
+                setTextColor(Color.WHITE)
+                setTypeface(null, Typeface.BOLD)
+                gravity = Gravity.CENTER
+                setPadding(0, dp(6), 0, 0)
+            })
+        }
+        col.addView(
+            LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                addView(big(Ikon.PLUS, "Proyek Baru", purple) { askRatio() }, lp(0, dp(92), 1f).apply { setMargins(0, 0, dp(6), 0) })
+                addView(big(Ikon.TEMPLATE, "Template", card) {
+                    startActivity(Intent(this@HomeActivity, TemplateActivity::class.java))
+                }, lp(0, dp(92), 1f).apply { setMargins(dp(6), 0, 0, 0) })
+            },
+            lp(MATCH, WRAP).apply { setMargins(0, dp(14), 0, dp(12)) }
+        )
+
+        // ---- Tiga tombol kecil ----
+        fun small(icon: Int, label: String, onClick: () -> Unit) = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            background = fill(card, 16)
+            isClickable = true
+            contentDescription = label
+            setPadding(0, dp(12), 0, dp(12))
+            setOnClickListener { onClick() }
+            addView(Ikon(this@HomeActivity, icon), lp(dp(26), dp(26)))
             addView(TextView(this@HomeActivity).apply {
                 text = label
                 textSize = 13f
                 setTextColor(Color.WHITE)
                 gravity = Gravity.CENTER
+                setPadding(0, dp(4), 0, 0)
             })
         }
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-        row.addView(ring(Ikon.PLUS, "Buat Proyek") { askRatio() }, lp(dp(94), dp(94)))
-        row.addView(
-            View(this).apply { setBackgroundColor(Color.parseColor("#3A4150")) },
-            lp(dp(1), dp(50)).apply { setMargins(dp(28), 0, dp(28), 0) }
+        col.addView(
+            LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                val m = { l: Int, r: Int -> lp(0, WRAP, 1f).apply { setMargins(l, 0, r, 0) } }
+                addView(small(Ikon.PLAY, "Proyek Sample") {
+                    Toast.makeText(this@HomeActivity, "Proyek contoh belum tersedia", Toast.LENGTH_SHORT).show()
+                }, m(0, dp(5)))
+                addView(small(Ikon.EDIT, "Tutorial") { showTutorial() }, m(dp(5), dp(5)))
+                addView(small(Ikon.AUTOCUT, "Tips & Trik") { showTips() }, m(dp(5), 0))
+            },
+            lp(MATCH, WRAP)
         )
-        row.addView(ring(Ikon.TEMPLATE, "Template") {
-            startActivity(Intent(this, TemplateActivity::class.java))
-        }, lp(dp(94), dp(94)))
-        col.addView(row, lp(MATCH, WRAP))
 
-        col.addView(View(this), lp(MATCH, 0, 0.06f))
+        // ---- Proyek Terbaru ----
+        col.addView(
+            LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(TextView(this@HomeActivity).apply {
+                    text = "Proyek Terbaru"
+                    textSize = 22f
+                    setTextColor(Color.WHITE)
+                    setTypeface(null, Typeface.BOLD)
+                }, lp(0, WRAP, 1f))
+                addView(TextView(this@HomeActivity).apply {
+                    text = "Lihat Semua  ›"
+                    textSize = 14f
+                    setTextColor(Color.parseColor("#9D6BFF"))
+                    setPadding(dp(6), dp(8), 0, dp(8))
+                    isClickable = true
+                    setOnClickListener { startActivity(Intent(this@HomeActivity, ProjectsActivity::class.java)) }
+                })
+            },
+            lp(MATCH, WRAP).apply { setMargins(dp(2), dp(22), 0, dp(6)) }
+        )
+        recentBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        col.addView(recentBox, lp(MATCH, WRAP))
 
-        // ---- Proyek Saya ----
-        projSub = TextView(this).apply {
-            textSize = 12f
-            setTextColor(Color.parseColor("#8FA0D8"))
-            visibility = View.GONE
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(Color.parseColor(bgDark))
+            isFillViewport = true
+            addView(col)
         }
-        val titleCol = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(TextView(this@HomeActivity).apply {
-                text = "Proyek Saya"
-                textSize = 20f
-                setTextColor(Color.WHITE)
-                setTypeface(null, Typeface.BOLD)
-            })
-            addView(projSub)
-        }
-        val pill = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#B0070A14"))
-                cornerRadius = dp(34).toFloat()
-                setStroke(dp(2), Color.parseColor("#3B4560"))
-            }
-            setPadding(dp(24), dp(14), dp(22), dp(14))
-            isClickable = true
-            addView(Ikon(this@HomeActivity, Ikon.FILM), lp(dp(40), dp(36)))
-            addView(
-                View(this@HomeActivity).apply { setBackgroundColor(Color.parseColor("#55FFFFFF")) },
-                lp(dp(1), dp(34)).apply { setMargins(dp(14), 0, dp(18), 0) }
-            )
-            addView(titleCol, lp(0, WRAP, 1f))
-            addView(Ikon(this@HomeActivity, Ikon.CHEVRON).apply { tint = Color.parseColor("#9AA8E0") }, lp(dp(28), dp(28)))
-            setOnClickListener { startActivity(Intent(this@HomeActivity, ProjectsActivity::class.java)) }
-        }
-        col.addView(pill, lp(MATCH, WRAP).apply { setMargins(dp(30), 0, dp(30), 0) })
+        setContentView(scroll)
 
-        col.addView(View(this), lp(MATCH, 0, 0.08f))
-
-        // ---- TikTok ----
-        val tik = FrameLayout(this).apply {
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(Color.parseColor("#0B0F1A"))
-                setStroke(dp(2), Color.parseColor("#2A3144"))
-            }
-            isClickable = true
-            contentDescription = "TikTok"
-            addView(Ikon(this@HomeActivity, Ikon.TIKTOK), FrameLayout.LayoutParams(dp(60), dp(60), Gravity.CENTER))
-            setOnClickListener { openUrl(tiktokUrl) }
-        }
-        col.addView(tik, lp(dp(60), dp(60)).apply { gravity = Gravity.CENTER_HORIZONTAL })
-
-        col.addView(View(this), lp(MATCH, 0, 0.12f))
-
-        frame.addView(col, FrameLayout.LayoutParams(MATCH, MATCH))
-        setContentView(frame)
-
-        WindowCompat.getInsetsController(window, frame).let {
+        WindowCompat.getInsetsController(window, scroll).let {
             it.isAppearanceLightStatusBars = false
             it.isAppearanceLightNavigationBars = false
         }
-        ViewCompat.setOnApplyWindowInsetsListener(frame) { _, insets ->
+        ViewCompat.setOnApplyWindowInsetsListener(scroll) { v, insets ->
             val b = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            col.setPadding(b.left, b.top, b.right, b.bottom)
+            v.setPadding(b.left, b.top, b.right, b.bottom)
             insets
         }
     }
 
     override fun onResume() {
         super.onResume()
-        val list = ProjectStore.list(this)
-        val open = list.count { !it.optBoolean("done", false) }
-        projSub.visibility = if (open > 0) View.VISIBLE else View.GONE
-        projSub.text = when {
-            list.isEmpty() -> "Lihat dan kelola proyek edit Anda"
-            open > 0 -> "$open proyek belum selesai diedit"
-            else -> "${list.size} proyek tersimpan"
+        refreshRecent()
+    }
+
+    private fun refreshRecent() {
+        recentBox.removeAllViews()
+        val list = ProjectStore.list(this).take(3)
+        if (list.isEmpty()) {
+            recentBox.addView(TextView(this).apply {
+                text = "Belum ada proyek. Tekan Proyek Baru untuk mulai."
+                textSize = 13f
+                setTextColor(Color.parseColor("#8FA0D8"))
+                setPadding(dp(2), dp(10), 0, dp(10))
+            })
+            return
         }
+        val fmtDate = java.text.SimpleDateFormat("d MMM yyyy, HH.mm", java.util.Locale("id"))
+        for (j in list) {
+            val id = j.optString("id")
+            val thumb = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                background = fill("#111A3A", 8)
+                outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+                clipToOutline = true
+                val f = ProjectStore.thumbFile(this@HomeActivity, id)
+                if (f.exists()) {
+                    try {
+                        setImageBitmap(android.graphics.BitmapFactory.decodeFile(f.absolutePath))
+                    } catch (e: Exception) {
+                    }
+                }
+            }
+            val info = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(TextView(this@HomeActivity).apply {
+                    text = j.optString("name", "").ifBlank { "Proyek tanpa nama" }
+                    textSize = 16f
+                    setTextColor(Color.WHITE)
+                    setTypeface(null, Typeface.BOLD)
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                })
+                addView(TextView(this@HomeActivity).apply {
+                    text = "Terakhir dibuka: " + fmtDate.format(java.util.Date(j.optLong("updatedAt", 0L)))
+                    textSize = 12f
+                    setTextColor(Color.parseColor("#8A93B0"))
+                    setPadding(0, dp(3), 0, 0)
+                })
+                val done = j.optBoolean("done", false)
+                addView(TextView(this@HomeActivity).apply {
+                    text = if (done) "Selesai" else "Belum selesai"
+                    textSize = 12f
+                    setTextColor(Color.parseColor(if (done) "#34C759" else "#FFB020"))
+                    setPadding(0, dp(2), 0, 0)
+                })
+            }
+            val more = TextView(this).apply {
+                text = "⋮"
+                textSize = 22f
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                contentDescription = "Menu proyek"
+                setOnClickListener { v ->
+                    val m = PopupMenu(this@HomeActivity, v)
+                    m.menu.add(0, 0, 0, "Hapus proyek")
+                    m.setOnMenuItemClickListener {
+                        AlertDialog.Builder(this@HomeActivity, R.style.CitcutDialog)
+                            .setTitle("Hapus proyek?")
+                            .setMessage("Proyek ini akan dihapus dari daftar. Video aslinya tidak ikut terhapus.")
+                            .setPositiveButton("Hapus") { _, _ ->
+                                ProjectStore.delete(this@HomeActivity, id)
+                                refreshRecent()
+                            }
+                            .setNegativeButton("Batal", null)
+                            .show()
+                        true
+                    }
+                    m.show()
+                }
+            }
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, dp(10), 0, dp(10))
+                addView(thumb, lp(dp(92), dp(62)))
+                addView(info, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(dp(14), 0, dp(8), 0) })
+                addView(more, lp(dp(40), dp(40)))
+                isClickable = true
+                setOnClickListener {
+                    startActivity(Intent(this@HomeActivity, MainActivity::class.java).putExtra("projectId", id))
+                }
+            }
+            recentBox.addView(row, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            recentBox.addView(
+                View(this).apply { setBackgroundColor(Color.parseColor("#1F2438")) },
+                lp(ViewGroup.LayoutParams.MATCH_PARENT, 1)
+            )
+        }
+    }
+
+    private fun showTutorial() {
+        AlertDialog.Builder(this, R.style.CitcutDialog)
+            .setTitle("Tutorial")
+            .setMessage(
+                "1. Tekan Proyek Baru, pilih ukuran video, lalu pilih video.\n\n" +
+                    "2. Potong video di timeline. Bagian yang dihapus otomatis rapat.\n\n" +
+                    "3. Tambah teks, gambar, musik, transisi, atau filter dari menu bawah.\n\n" +
+                    "4. Tekan ekspor. Hasil disimpan di galeri (folder bisa diatur di Pengaturan)."
+            )
+            .setPositiveButton("Mengerti", null)
+            .show()
+    }
+
+    private fun showTips() {
+        AlertDialog.Builder(this, R.style.CitcutDialog)
+            .setTitle("Tips & Trik")
+            .setMessage(
+                "• Tombol bulat di antara dua potongan untuk memilih transisi.\n\n" +
+                    "• Menu Urutan untuk menukar urutan klip.\n\n" +
+                    "• Autocut memotong video panjang jadi beberapa episode.\n\n" +
+                    "• HP lama: kualitas 720p lebih cepat diekspor."
+            )
+            .setPositiveButton("Mengerti", null)
+            .show()
     }
 
     // ---------- Buat proyek: pilih ukuran video ----------
