@@ -328,7 +328,5 @@ internal fun MainActivity.showRow(row: LinearLayout, show: Boolean) {
 /** Tombol kembali sempit dengan garis pemisah, di ujung kiri toolbar. */
 internal fun MainActivity.addBack(row: LinearLayout, onClick: () -> Unit) {
     row.addView(icon(Ikon.CHEVRON_LEFT, "Kembali", onClick).also { it.glyphDp = 17f }, lp(dp(40), dp(48)))
-    row.addView(View(this).apply { setBackgroundColor(Color.parseColor("#47474A")) }, lp(dp(1), dp(32)).apply {
-        setMargins(0, 0, dp(4), 0)
-    })
+    row.addView(View(this), lp(dp(4), dp(32)))
 }

@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
 import android.media.MediaMetadataRetriever
@@ -88,6 +89,32 @@ class TrimBar(ctx: Context) : View(ctx) {
 
     /** Jalur audio diketuk (-1 = ketuk tempat kosong di area jalur). */
     var onTrackTap: ((Int) -> Unit)? = null
+
+    /** Gambar ikon speaker kecil; dicoret kalau disenyapkan. */
+    private fun drawSpeaker(c: Canvas, cx: Float, cy: Float, h: Float, off: Boolean) {
+        paint.style = Paint.Style.FILL
+        paint.color = Color.WHITE
+        val sp = Path()
+        sp.moveTo(cx - h * 0.9f, cy - h * 0.35f)
+        sp.lineTo(cx - h * 0.4f, cy - h * 0.35f)
+        sp.lineTo(cx + h * 0.15f, cy - h * 0.85f)
+        sp.lineTo(cx + h * 0.15f, cy + h * 0.85f)
+        sp.lineTo(cx - h * 0.4f, cy + h * 0.35f)
+        sp.lineTo(cx - h * 0.9f, cy + h * 0.35f)
+        sp.close()
+        c.drawPath(sp, paint)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 1.2f * dp
+        paint.strokeCap = Paint.Cap.ROUND
+        if (off) {
+            c.drawLine(cx + h * 0.45f, cy - h * 0.4f, cx + h * 1.05f, cy + h * 0.4f, paint)
+            c.drawLine(cx + h * 0.45f, cy + h * 0.4f, cx + h * 1.05f, cy - h * 0.4f, paint)
+        } else {
+            c.drawArc(RectF(cx - h * 0.2f, cy - h * 0.5f, cx + h * 0.8f, cy + h * 0.5f), -50f, 100f, false, paint)
+            c.drawArc(RectF(cx - h * 0.35f, cy - h * 0.9f, cx + h * 1.2f, cy + h * 0.9f), -50f, 100f, false, paint)
+        }
+        paint.style = Paint.Style.FILL
+    }
     var onTrackMove: ((Int, Long) -> Unit)? = null
     /** Ujung jalur ditarik: (nomor jalur, 1 = ujung awal / 2 = ujung akhir, waktu baru). */
     var onTrackTrim: ((Int, Int, Long) -> Unit)? = null
@@ -474,14 +501,22 @@ class TrimBar(ctx: Context) : View(ctx) {
             c.restore()
             if (i == 0) {
                 // tombol senyapkan, tetap di kiri layar
-                val chip = RectF(4f * dp, aTop, 4f * dp + 44f * dp, aBot)
+                val chip = RectF(4f * dp, aTop, 4f * dp + 30f * dp, aBot)
                 paint.style = Paint.Style.FILL
                 paint.color = if (muted) Color.parseColor("#7A2A2A") else Color.parseColor("#0F2438")
                 c.drawRoundRect(chip, 5f * dp, 5f * dp, paint)
-                c.drawText(if (muted) "Bisu" else "Suara", chip.left + 5f * dp, aTop + audioH / 2f + labelTxt.textSize * 0.35f, labelTxt)
+                drawSpeaker(c, chip.centerX(), chip.centerY(), 7f * dp, muted)
             }
 
-            // bingkai dan pegangan awal / akhir untuk bagian yang dipilih
+            // bingkai tipis untuk klip yang belum dipilih
+            if (i != selIdx) {
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = 1f * dp
+                paint.color = Color.argb(150, 255, 255, 255)
+                c.drawRect(l, trackTop, r, trackBot, paint)
+                paint.style = Paint.Style.FILL
+            }
+            // bingkai tebal dan pegangan awal / akhir untuk bagian yang dipilih
             if (i == selIdx) {
                 paint.style = Paint.Style.FILL
                 paint.color = Color.WHITE

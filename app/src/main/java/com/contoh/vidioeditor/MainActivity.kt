@@ -445,9 +445,9 @@ class MainActivity : AppCompatActivity() {
         qualityChip = TextView(this).apply {
             text = qLabel()
             setTextColor(Color.WHITE)
-            textSize = 12f
-            setTypeface(null, Typeface.BOLD)
-            setPadding(dp(8), dp(6), dp(8), dp(6))
+            textSize = 11f
+            setTypeface(Typeface.create("sans-serif", Typeface.NORMAL))
+            setPadding(dp(8), dp(5), dp(8), dp(5))
             background = shape("#2B2B2E", 6)
             setOnClickListener { showQualityMenu(this) }
         }
@@ -455,14 +455,14 @@ class MainActivity : AppCompatActivity() {
             text = "Ekspor"
             isAllCaps = false
             setTextColor(Color.BLACK)
-            textSize = 14f
-            setTypeface(null, Typeface.BOLD)
+            textSize = 12f
+            setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL))
             background = shape("#00C2FF", 8)
             minHeight = 0
             minimumHeight = 0
             minWidth = 0
             minimumWidth = 0
-            setPadding(dp(12), dp(8), dp(12), dp(8))
+            setPadding(dp(12), dp(6), dp(12), dp(6))
             setOnClickListener {
                 if (exporting) {
                     startService(
@@ -476,8 +476,8 @@ class MainActivity : AppCompatActivity() {
         }
         nameText = TextView(this).apply {
             text = "citcut"
-            textSize = 15f
-            setTypeface(null, Typeface.BOLD)
+            textSize = 13f
+            setTypeface(Typeface.create("sans-serif", Typeface.NORMAL))
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
             maxLines = 1
@@ -492,7 +492,7 @@ class MainActivity : AppCompatActivity() {
             addView(nameText, lp(0, WRAP, 1f))
             addView(icon(Ikon.TEMPLATE, "Simpan sebagai template") { saveAsTemplate() }, lp(dp(44), dp(48)))
             addView(qualityChip, lp(WRAP, WRAP).apply { setMargins(0, 0, dp(8), 0) })
-            addView(btnGo, lp(WRAP, dp(34)))
+            addView(btnGo, lp(WRAP, dp(30)))
         }
         root.addView(top, lp(MATCH, WRAP))
 

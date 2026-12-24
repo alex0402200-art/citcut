@@ -135,6 +135,6 @@ internal fun MainActivity.applyAutocutUi() {
 internal fun MainActivity.refreshAutocutBtn() {
     if (!autocutToolReady) return
     autocutTool.second.tint = if (autocutOn) cyan else Color.WHITE
-    autocutTool.first.background = if (autocutOn) CU.box(this, "#12303F", 12) else null
+    autocutTool.first.background = null
     autocutTool.first.contentDescription = if (autocutOn) "Autocut aktif" else "Autocut mati"
 }
