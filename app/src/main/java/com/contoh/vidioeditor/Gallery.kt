@@ -399,15 +399,13 @@ internal fun MainActivity.addMainPicks(picks: List<GalleryPick>) {
         applyMainUris(picks.map { it.uri!! })
         return
     }
-    val opts = intArrayOf(3, 5, 10, 30)
-    var chosen = 1
-    AlertDialog.Builder(this, R.style.CitcutDialog)
-        .setTitle("Lama tampil foto / warna")
-        .setSingleChoiceItems(opts.map { "$it detik" }.toTypedArray(), chosen) { _, w -> chosen = w }
-        .setPositiveButton("Lanjut") { _, _ -> makeStills(picks, opts[chosen] * 1000L) }
-        .setNegativeButton("Batal", null)
-        .show()
+    makeStills(picks, STILL_SRC_MS)
 }
+
+/** Sumber klip diam dibuat panjang supaya bisa ditarik lebih panjang di timeline; yang tampil awalnya hanya STILL_SHOW_MS. */
+private const val STILL_SRC_MS = 120_000L
+private const val STILL_SHOW_MS = 5_000L
+private val stillSet = HashSet<Uri>()
 
 private fun MainActivity.applyMainUris(list: List<Uri>) {
     if (list.isEmpty()) return
@@ -415,11 +413,23 @@ private fun MainActivity.applyMainUris(list: List<Uri>) {
     if (videoUri == null) {
         keep(list[0])
         loadVideo(list[0], true)
+        if (list[0] in stillSet && segs.isNotEmpty()) {
+            segs[0][1] = minOf(segs[0][1], STILL_SHOW_MS)
+            syncSegs()
+            saveProject()
+        }
         from = 1
     }
     for (k in from until list.size) {
         keep(list[k])
+        val before = segs.size
         appendVideo(list[k])
+        if (list[k] in stillSet && segs.size > before) {
+            val l = segs.last()
+            l[1] = minOf(l[1], l[0] + STILL_SHOW_MS)
+            syncSegs()
+            saveProject()
+        }
     }
 }
 
@@ -477,7 +487,7 @@ private fun MainActivity.stillClip(p: GalleryPick, durMs: Long, done: (Uri?) -> 
         val out = File(dir, "klip_$stamp.mp4")
         val item = EditedMediaItem.Builder(MediaItem.fromUri(src))
             .setDurationUs(durMs * 1000L)
-            .setFrameRate(30)
+            .setFrameRate(10)
             .setEffects(Effects(emptyList(), listOf(Presentation.createForWidthAndHeight(w, h, Presentation.LAYOUT_SCALE_TO_FIT))))
             .build()
         val seq = EditedMediaItemSequence.Builder(item).build()
@@ -486,7 +496,9 @@ private fun MainActivity.stillClip(p: GalleryPick, durMs: Long, done: (Uri?) -> 
             .setVideoMimeType(MimeTypes.VIDEO_H264)
             .addListener(object : Transformer.Listener {
                 override fun onCompleted(composition: Composition, exportResult: ExportResult) {
-                    done(Uri.fromFile(out))
+                    val u = Uri.fromFile(out)
+                    stillSet.add(u)
+                    done(u)
                 }
 
                 override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
