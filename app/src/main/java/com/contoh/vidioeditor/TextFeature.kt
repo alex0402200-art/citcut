@@ -64,7 +64,7 @@ import java.io.FileOutputStream
 internal fun MainActivity.openTextBar() {
     textOpen = true
     updateBottom()
-    textKeyTool?.visibility = if (layer.sel?.kind == 2) View.VISIBLE else View.GONE
+    (textKeyTool?.parent as? View ?: textKeyTool)?.visibility = if (layer.sel?.kind == 2) View.VISIBLE else View.GONE
 }
 
 /** Kotak ketik di atas keyboard. Teks berubah langsung di pratinjau; centang menutup keyboard. */

@@ -61,15 +61,57 @@ import java.io.FileOutputStream
 // Alat bantu tampilan (ukuran, tombol, sheet, popup).
 // Semua fungsi di sini adalah bagian dari MainActivity (extension), jadi bisa memakai datanya langsung.
 
+private fun shortLabel(tip: String) = when (tip) {
+    "Ubah teks" -> "Ketik"
+    "Warna teks" -> "Warna"
+    "Jenis teks" -> "Font"
+    "Gaya teks" -> "Gaya"
+    "Posisi teks" -> "Posisi"
+    "Jenis paragraf" -> "Paragraf"
+    "Ukuran teks" -> "Ukuran"
+    "Animasi masuk" -> "Masuk"
+    "Animasi keluar" -> "Keluar"
+    "Animasi keseluruhan" -> "Semua"
+    "Lama animasi", "Lama transisi" -> "Durasi"
+    "Terapkan ke semua sambungan" -> "Semua"
+    "Rekam ulang" -> "Ulang"
+    "Ganti dengan file audio" -> "Ganti"
+    "Penghilang noise" -> "Noise"
+    "Ubah suara" -> "Suara"
+    "Efek suara" -> "Efek"
+    else -> tip
+}
+
+/** Tombol toolbar berikon dengan tulisan fungsi di bawahnya. Yang dikembalikan adalah ikonnya. */
 internal fun MainActivity.barButton(row: LinearLayout, type: Int, tip: String, wDp: Int = 0, onClick: (View) -> Unit): Ikon {
     val ic = Ikon(this, type)
     ic.glyphDp = 19f
     ic.tooltipText = tip
     ic.contentDescription = tip
-    ic.setOnClickListener { onClick(ic) }
-    if (wDp > 0) row.addView(ic, lp(dp(wDp), dp(48))) else row.addView(ic, lp(0, dp(48), 1f))
+    val box = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER
+        isClickable = true
+        contentDescription = tip
+        setOnClickListener { onClick(ic) }
+        addView(ic, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(30)))
+        addView(
+            TextView(this@barButton).apply {
+                text = shortLabel(tip)
+                textSize = 10f
+                typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+                setTextColor(Color.parseColor("#B8B8BD"))
+                gravity = Gravity.CENTER
+                maxLines = 1
+            },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        )
+    }
+    if (wDp > 0) row.addView(box, lp(dp(wDp + 8), WRAP_H)) else row.addView(box, lp(0, WRAP_H, 1f))
     return ic
 }
+
+private const val WRAP_H = ViewGroup.LayoutParams.WRAP_CONTENT
 
 internal fun MainActivity.dismissPopup() {
     popup?.dismiss()
@@ -327,6 +369,26 @@ internal fun MainActivity.showRow(row: LinearLayout, show: Boolean) {
 
 /** Tombol kembali sempit dengan garis pemisah, di ujung kiri toolbar. */
 internal fun MainActivity.addBack(row: LinearLayout, onClick: () -> Unit) {
-    row.addView(icon(Ikon.CHEVRON_LEFT, "Kembali", onClick).also { it.glyphDp = 17f }, lp(dp(40), dp(48)))
-    row.addView(View(this), lp(dp(4), dp(32)))
+    val ic = Ikon(this, Ikon.CHEVRON_LEFT)
+    ic.glyphDp = 17f
+    val box = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER
+        isClickable = true
+        contentDescription = "Kembali"
+        setOnClickListener { onClick() }
+        addView(ic, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(30)))
+        addView(
+            TextView(this@addBack).apply {
+                text = "Kembali"
+                textSize = 10f
+                typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+                setTextColor(Color.parseColor("#B8B8BD"))
+                gravity = Gravity.CENTER
+                maxLines = 1
+            },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        )
+    }
+    row.addView(box, lp(dp(56), ViewGroup.LayoutParams.WRAP_CONTENT))
 }

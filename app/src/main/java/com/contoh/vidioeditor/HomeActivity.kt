@@ -492,9 +492,9 @@ class HomeActivity : AppCompatActivity() {
 
     private fun showAbout() {
         val ver = try {
-            packageManager.getPackageInfo(packageName, 0).versionName ?: "1.3"
+            packageManager.getPackageInfo(packageName, 0).versionName ?: "1.0.4"
         } catch (e: Exception) {
-            "1.3"
+            "1.0.4"
         }
         val accent = Color.parseColor("#00C2FF")
         val muted = Color.parseColor("#A1A1A6")
@@ -544,10 +544,18 @@ class HomeActivity : AppCompatActivity() {
             13f, Color.WHITE, false, 4
         )
 
+        tv("Mesin pratinjau dan ekspor", 12f, muted, true, 16)
+        tv(
+            "Pratinjau dan ekspor memakai mesin yang sama, yaitu Media3 Transformer dan " +
+                "CompositionPlayer dengan pemrosesan GPU (OpenGL). Pratinjau tidak lagi memakai VideoView, " +
+                "jadi yang kamu lihat di layar sama dengan hasil ekspor.",
+            13f, Color.WHITE, false, 4
+        )
+
         tv("Pustaka pihak ketiga", 12f, muted, true, 16)
         tv(
             "AndroidX (AppCompat, ConstraintLayout, Startup, Interpolator), " +
-                "Material Components, dan Media3 (Transformer, Effect, Common). " +
+                "Material Components, dan Media3 (Transformer, Effect, ExoPlayer, Muxer, Common). " +
                 "Semuanya berlisensi Apache License 2.0.",
             13f, Color.WHITE, false, 4
         )

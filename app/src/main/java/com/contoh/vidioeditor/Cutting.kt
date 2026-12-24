@@ -123,7 +123,7 @@ internal fun MainActivity.updateBottom() {
     bottomClip.visibility = if (clip && !cropOpen) View.VISIBLE else View.GONE
     showRow(bottomLayer, o != null && !cropOpen && !animOpen && !textOpen)
     showRow(bottomText, o != null && !cropOpen && !animOpen && textOpen)
-    textKeyTool?.visibility = if (o?.kind == 2) View.VISIBLE else View.GONE
+    (textKeyTool?.parent as? View ?: textKeyTool)?.visibility = if (o?.kind == 2) View.VISIBLE else View.GONE
     showRow(bottomAnim, o != null && !cropOpen && animOpen)
     showRow(bottomTrans, trOpen && !clip && o == null && a == null && !cropOpen)
     showRow(bottomAudio, a != null && a.kind == 0 && !cropOpen)
