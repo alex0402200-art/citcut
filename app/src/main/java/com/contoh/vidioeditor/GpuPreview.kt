@@ -219,7 +219,7 @@ class GpuPreview(private val act: MainActivity) {
                 val sounds = c.auds.mapNotNull { c.audioSequence(it, 0L, partMs) }
                 val seqs = mutableListOf(EditedMediaItemSequence(items, false))
                 seqs.addAll(sounds)
-                val comp = Composition.Builder(seqs).build()
+                val comp = Composition.Builder(seqs).apply { if (core.hasStill) experimentalSetForceAudioTrack(true) }.build()
                 ui.post {
                     if (myGen != gen) {
                         c.closeDecoders()

@@ -340,7 +340,7 @@ internal class RenderCore(private val ctx: Context) {
         val audList = pendAuds
         val w0 = outW
                 val cached = probeCache[v.toString()]
-                var full = cached?.get(0) ?: run {
+                var full = cached?.get(0) ?: if (Still.isStill(ctx, v)) Still.VIRTUAL_MS else run {
                     val r = MediaMetadataRetriever()
                     r.setDataSource(ctx, v)
                     val d = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toLong()
@@ -360,7 +360,7 @@ internal class RenderCore(private val ctx: Context) {
                 } else null
 
                 // video 50/60 fps dijadikan 30 fps: kerja encoder berkurang separuh, proses jauh lebih cepat
-                dropTo30 = if (cached != null) cached[1] == 1L else try {
+                dropTo30 = if (cached != null) cached[1] == 1L else if (Still.isStill(ctx, v)) false else try {
                     val ex = MediaExtractor()
                     ex.setDataSource(ctx, v, null)
                     var fps = 0
@@ -581,6 +581,9 @@ internal class RenderCore(private val ctx: Context) {
     /** Mode aman (percobaan ulang setelah gagal): tanpa transisi antar potongan dan tanpa penurun fps ke 30. */
     var safeMode = false
 
+    /** Ada klip foto/warna di garis waktu: butuh jalur suara senyap supaya urutan item tetap sejalan. */
+    val hasStill: Boolean get() = vclips.any { Still.isStill(ctx, it.first) } || (video?.let { Still.isStill(ctx, it) } ?: false)
+
     fun buildPart(clips: List<LongArray>, no: Int): List<EditedMediaItem> {
         val out = ArrayList<EditedMediaItem>()
         for ((i, c) in clips.withIndex()) {
@@ -616,12 +619,14 @@ internal class RenderCore(private val ctx: Context) {
         uri: Uri, base: Long, a: Long, b: Long, no: Int,
         exitId: String? = null, enterId: String? = null, sp: Long = 100L
     ): EditedMediaItem {
+        val isStill = Still.isStill(ctx, uri)
         val speed = sp / 100.0
-        val item = MediaItem.Builder().setUri(uri)
+        val item = if (isStill) MediaItem.fromUri(Still.renderUri(ctx, uri)) else MediaItem.Builder().setUri(uri)
             .setClippingConfiguration(
                 MediaItem.ClippingConfiguration.Builder()
                     .setStartPositionMs(a - base).setEndPositionMs(b - base).build()
             ).build()
+        val cover = fill || Still.isColor(uri)
 
         val ov = ImmutableList.Builder<TextureOverlay>()
         val tb = tplBmp
@@ -678,8 +683,8 @@ internal class RenderCore(private val ctx: Context) {
 
         val fx = mutableListOf<Effect>()
         // kecepatan paling awal, supaya efek sesudahnya memakai waktu hasil
-        if (sp != 100L) fx.add(SpeedChangeEffect(sp / 100f))
-        if (dropTo30 && !safeMode) fx.add(FrameDropEffect.createDefaultFrameDropEffect(30f))
+        if (sp != 100L && !isStill) fx.add(SpeedChangeEffect(sp / 100f))
+        if (dropTo30 && !safeMode && !isStill) fx.add(FrameDropEffect.createDefaultFrameDropEffect(30f))
         if (tb != null) {
             // 1) video diisi penuh ke ukuran kotak template (cara yang sama dengan ekspor biasa)
             val wpx = (((tplR - tplL) * outW).toInt().coerceAtLeast(2)) and 1.inv()
@@ -687,7 +692,7 @@ internal class RenderCore(private val ctx: Context) {
             fx.add(
                 Presentation.createForWidthAndHeight(
                     wpx, hpx,
-                    if (fill) Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP else Presentation.LAYOUT_SCALE_TO_FIT
+                    if (cover) Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP else Presentation.LAYOUT_SCALE_TO_FIT
                 )
             )
             addZoom(fx, wpx, hpx)
@@ -703,7 +708,7 @@ internal class RenderCore(private val ctx: Context) {
             fx.add(
                 Presentation.createForWidthAndHeight(
                     outW, outH,
-                    if (fill) Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP else Presentation.LAYOUT_SCALE_TO_FIT
+                    if (cover) Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP else Presentation.LAYOUT_SCALE_TO_FIT
                 )
             )
             addZoom(fx, outW, outH)
@@ -717,20 +722,23 @@ internal class RenderCore(private val ctx: Context) {
         if (overlays.isNotEmpty()) fx.add(OverlayEffect(overlays))
 
         val audioFx = ArrayList<AudioProcessor>()
-        if (sp != 100L && !muteOrig) {
+        if (sp != 100L && !muteOrig && !isStill) {
             val sonic = SonicAudioProcessor()
             sonic.setSpeed(sp / 100f)
             sonic.setPitch(1f)
             audioFx.add(sonic)
         }
-        if (!muteOrig && origVol != 1f) audioFx.add(volume(origVol))
+        if (!muteOrig && origVol != 1f && !isStill) audioFx.add(volume(origVol))
 
         val eb = EditedMediaItem.Builder(item)
             .setRemoveAudio(muteOrig)
             .setEffects(
                 Effects(audioFx, fx)
             )
-        if (withDurations) {
+        if (isStill) {
+            // foto/warna: tidak ada berkas video, lamanya ditentukan potongan (dan kecepatan)
+            eb.setDurationUs(maxOf(AudioPlan.lenOut(b - a, sp), 100L) * 1000L).setFrameRate(30)
+        } else if (withDurations) {
             val full = vclips.firstOrNull { it.first == uri }?.third ?: fullMs
             if (full > 0L) eb.setDurationUs(maxOf(full, b - base) * 1000L)
         }

@@ -223,10 +223,13 @@ internal fun MainActivity.makeThumb(id: String, u: Uri) {
     val app = applicationContext
     Thread {
         try {
-            val r = MediaMetadataRetriever()
-            r.setDataSource(app, u)
-            val b = r.getFrameAtTime(1_000_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-            r.release()
+            val b: Bitmap? = if (Still.isStill(app, u)) Still.bitmap(app, u, 360) else {
+                val r = MediaMetadataRetriever()
+                r.setDataSource(app, u)
+                val fb = r.getFrameAtTime(1_000_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                r.release()
+                fb
+            }
             if (b != null) {
                 val h = 200
                 val w = maxOf(1, b.width * h / maxOf(b.height, 1))

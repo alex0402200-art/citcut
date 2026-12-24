@@ -164,6 +164,7 @@ class TrimBar(ctx: Context) : View(ctx) {
     private val failed = HashSet<Long>()
     private val exec = Executors.newSingleThreadExecutor()
     @Volatile private var retrievers: List<MediaMetadataRetriever?> = emptyList()
+    @Volatile private var stillThumbs: List<Bitmap?> = emptyList()
     /** Awal tiap klip di sumbu waktu gabungan (ms). */
     @Volatile private var clipStarts = longArrayOf(0L)
     private var thumbW = 160
@@ -288,6 +289,7 @@ class TrimBar(ctx: Context) : View(ctx) {
         invalidate()
         exec.execute {
             val list = ArrayList<MediaMetadataRetriever?>()
+            val sts = ArrayList<Bitmap?>()
             try {
                 for (old in retrievers) {
                     try {
@@ -296,6 +298,17 @@ class TrimBar(ctx: Context) : View(ctx) {
                     }
                 }
                 for ((n, uri) in uris.withIndex()) {
+                    if (Still.isStill(ctx, uri)) {
+                        val sb = Still.bitmap(ctx, uri, 240)
+                        sts.add(sb)
+                        list.add(null)
+                        if (n == 0 && sb != null) {
+                            thumbH = 100
+                            thumbW = maxOf(1, sb.width * 100 / maxOf(sb.height, 1))
+                        }
+                        continue
+                    }
+                    sts.add(null)
                     val r = try {
                         MediaMetadataRetriever().also { it.setDataSource(ctx, uri) }
                     } catch (e: Exception) {
@@ -319,6 +332,7 @@ class TrimBar(ctx: Context) : View(ctx) {
             } catch (e: Exception) {
             }
             retrievers = list
+            stillThumbs = sts
             post { if (g == gen) invalidate() }
         }
     }
@@ -346,7 +360,10 @@ class TrimBar(ctx: Context) : View(ctx) {
             var ci = 0
             for (k in starts.indices) if (starts[k] <= key * 1000L) ci = k
             val r = retrievers.getOrNull(ci)
-            if (r != null && key in wanted) {
+            val still = stillThumbs.getOrNull(ci)
+            if (still != null) {
+                b = Bitmap.createScaledBitmap(still, thumbW, thumbH, true)
+            } else if (r != null && key in wanted) {
                 try {
                     b = r.getScaledFrameAtTime(
                         (key * 1000L - starts[ci]).coerceAtLeast(0L) * 1000L,
@@ -355,7 +372,7 @@ class TrimBar(ctx: Context) : View(ctx) {
                 } catch (e: Exception) {
                 }
             }
-            val skipped = r != null && key !in wanted
+            val skipped = r != null && still == null && key !in wanted
             post {
                 if (g == gen) {
                     pending.remove(key)

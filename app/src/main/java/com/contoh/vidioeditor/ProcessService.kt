@@ -393,7 +393,7 @@ class ProcessService : Service() {
         val comp: Composition? = if (sounds.isNotEmpty() || items.size > 1) {
             val seqs = mutableListOf(EditedMediaItemSequence(items, false))
             seqs.addAll(sounds)
-            Composition.Builder(seqs).build()
+            Composition.Builder(seqs).apply { if (core.hasStill) experimentalSetForceAudioTrack(true) }.build()
         } else null
 
         val out = File(cacheDir, "tmp_$no.mp4")

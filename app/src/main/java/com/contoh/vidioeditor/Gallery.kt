@@ -394,18 +394,10 @@ private fun MainActivity.showGallery(overlay: Boolean, onDone: (List<GalleryPick
 /** Dipakai tombol +: video langsung, foto dan warna dibuat jadi klip diam dulu. */
 internal fun MainActivity.addMainPicks(picks: List<GalleryPick>) {
     if (picks.isEmpty()) return
-    val needStill = picks.any { it.kind != 0 }
-    if (!needStill) {
-        applyMainUris(picks.map { it.uri!! })
-        return
-    }
-    makeStills(picks, STILL_SRC_MS)
+    applyMainUris(picks.map { if (it.kind == 2) Still.colorUri(it.color) else it.uri!! })
 }
 
-/** Sumber klip diam dibuat panjang supaya bisa ditarik lebih panjang di timeline; yang tampil awalnya hanya STILL_SHOW_MS. */
-private const val STILL_SRC_MS = 120_000L
-private const val STILL_SHOW_MS = 5_000L
-private val stillSet = HashSet<Uri>()
+private const val STILL_SHOW_MS = Still.SHOW_MS
 
 private fun MainActivity.applyMainUris(list: List<Uri>) {
     if (list.isEmpty()) return
@@ -413,7 +405,7 @@ private fun MainActivity.applyMainUris(list: List<Uri>) {
     if (videoUri == null) {
         keep(list[0])
         loadVideo(list[0], true)
-        if (list[0] in stillSet && segs.isNotEmpty()) {
+        if (Still.isStill(this, list[0]) && segs.isNotEmpty()) {
             segs[0][1] = minOf(segs[0][1], STILL_SHOW_MS)
             syncSegs()
             saveProject()
@@ -424,92 +416,12 @@ private fun MainActivity.applyMainUris(list: List<Uri>) {
         keep(list[k])
         val before = segs.size
         appendVideo(list[k])
-        if (list[k] in stillSet && segs.size > before) {
+        if (Still.isStill(this, list[k]) && segs.size > before) {
             val l = segs.last()
             l[1] = minOf(l[1], l[0] + STILL_SHOW_MS)
             syncSegs()
             saveProject()
         }
-    }
-}
-
-private fun MainActivity.makeStills(picks: List<GalleryPick>, durMs: Long) {
-    val prog = AlertDialog.Builder(this, R.style.CitcutDialog)
-        .setTitle("Menyiapkan klip")
-        .setMessage("Mohon tunggu\u2026")
-        .setCancelable(false)
-        .show()
-    val result = ArrayList<Uri>()
-    fun step(i: Int) {
-        if (i >= picks.size) {
-            prog.dismiss()
-            applyMainUris(result)
-            return
-        }
-        prog.setMessage("Klip ${i + 1} dari ${picks.size}")
-        val p = picks[i]
-        if (p.kind == 0) {
-            result.add(p.uri!!)
-            step(i + 1)
-        } else {
-            stillClip(p, durMs) { u ->
-                if (u != null) result.add(u)
-                else Toast.makeText(this, "Satu foto/warna gagal dibuat", Toast.LENGTH_SHORT).show()
-                step(i + 1)
-            }
-        }
-    }
-    step(0)
-}
-
-/** Membuat klip video diam (dengan jalur suara senyap) dari foto atau warna polos. */
-@androidx.annotation.OptIn(UnstableApi::class)
-private fun MainActivity.stillClip(p: GalleryPick, durMs: Long, done: (Uri?) -> Unit) {
-    try {
-        val dir = File(filesDir, "stills").apply { mkdirs() }
-        val stamp = System.currentTimeMillis()
-        var w = 1280
-        var h = 720
-        val src: Uri
-        if (p.kind == 2) {
-            val f = File(cacheDir, "warna_$stamp.png")
-            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-            Canvas(bmp).drawColor(p.color)
-            FileOutputStream(f).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
-            bmp.recycle()
-            src = Uri.fromFile(f)
-        } else {
-            src = p.uri!!
-            val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            contentResolver.openInputStream(src)?.use { BitmapFactory.decodeStream(it, null, o) }
-            if (o.outHeight > o.outWidth) { w = 720; h = 1280 }
-        }
-        val out = File(dir, "klip_$stamp.mp4")
-        val item = EditedMediaItem.Builder(MediaItem.fromUri(src))
-            .setDurationUs(durMs * 1000L)
-            .setFrameRate(10)
-            .setEffects(Effects(emptyList(), listOf(Presentation.createForWidthAndHeight(w, h, Presentation.LAYOUT_SCALE_TO_FIT))))
-            .build()
-        val seq = EditedMediaItemSequence.Builder(item).build()
-        val comp = Composition.Builder(seq).experimentalSetForceAudioTrack(true).build()
-        val t = Transformer.Builder(this)
-            .setVideoMimeType(MimeTypes.VIDEO_H264)
-            .addListener(object : Transformer.Listener {
-                override fun onCompleted(composition: Composition, exportResult: ExportResult) {
-                    val u = Uri.fromFile(out)
-                    stillSet.add(u)
-                    done(u)
-                }
-
-                override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
-                    out.delete()
-                    done(null)
-                }
-            })
-            .build()
-        t.start(comp, out.absolutePath)
-    } catch (e: Exception) {
-        done(null)
     }
 }
 

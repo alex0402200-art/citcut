@@ -83,7 +83,7 @@ internal fun MainActivity.totalDur() = clips.sumOf { it.dur }
 /** Posisi pemutar di sumbu gabungan. */
 internal fun MainActivity.vpos(): Long = pv.srcPos()
 
-internal fun MainActivity.nameOf(u: Uri): String = try {
+internal fun MainActivity.nameOf(u: Uri): String = if (Still.isColor(u)) "Warna" else try {
     contentResolver.query(u, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
         if (c.moveToFirst()) c.getString(0) else null
     } ?: "berkas"
@@ -91,7 +91,7 @@ internal fun MainActivity.nameOf(u: Uri): String = try {
     "berkas"
 }
 
-internal fun MainActivity.durationOf(u: Uri): Long = try {
+internal fun MainActivity.durationOf(u: Uri): Long = if (Still.isStill(this, u)) Still.VIRTUAL_MS else try {
     val r = MediaMetadataRetriever()
     r.setDataSource(this, u)
     val d = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLong() ?: 0L
@@ -101,7 +101,7 @@ internal fun MainActivity.durationOf(u: Uri): Long = try {
     0L
 }
 
-internal fun MainActivity.hasSound(u: Uri): Boolean = try {
+internal fun MainActivity.hasSound(u: Uri): Boolean = if (Still.isStill(this, u)) false else try {
     val r = MediaMetadataRetriever()
     r.setDataSource(this, u)
     val has = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) != null
@@ -111,7 +111,7 @@ internal fun MainActivity.hasSound(u: Uri): Boolean = try {
     false
 }
 
-internal fun MainActivity.aspectOf(u: Uri): Float = try {
+internal fun MainActivity.aspectOf(u: Uri): Float = if (Still.isStill(this, u)) Still.aspect(this, u) else try {
     val r = MediaMetadataRetriever()
     r.setDataSource(this, u)
     var w = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toInt() ?: 0
@@ -128,7 +128,7 @@ internal fun MainActivity.aspectOf(u: Uri): Float = try {
     0f
 }
 
-internal fun MainActivity.videoFirstFrame(u: Uri): Bitmap? = try {
+internal fun MainActivity.videoFirstFrame(u: Uri): Bitmap? = if (Still.isStill(this, u)) Still.bitmap(this, u, 480) else try {
     val r = MediaMetadataRetriever()
     r.setDataSource(this, u)
     val b = r.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
@@ -272,7 +272,7 @@ internal fun MainActivity.loadVideo(u: Uri, fresh: Boolean = true) {
     saveProject()
 }
 
-internal fun MainActivity.grabFrame(u: Uri, ms: Long, maxW: Int): Bitmap? = try {
+internal fun MainActivity.grabFrame(u: Uri, ms: Long, maxW: Int): Bitmap? = if (Still.isStill(this, u)) Still.bitmap(this, u, maxW) else try {
     val r = MediaMetadataRetriever()
     r.setDataSource(this, u)
     val b = r.getFrameAtTime(ms * 1000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
