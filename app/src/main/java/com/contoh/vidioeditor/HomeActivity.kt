@@ -95,13 +95,13 @@ class HomeActivity : AppCompatActivity() {
             LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                addView(appIcon, lp(dp(40), dp(40)))
+                addView(appIcon, lp(dp(34), dp(34)))
                 addView(TextView(this@HomeActivity).apply {
                     text = "citcut"
-                    textSize = 28f
+                    textSize = 22f
                     setTextColor(Color.WHITE)
-                    setTypeface(null, Typeface.BOLD)
-                }, lp(0, WRAP, 1f).apply { setMargins(dp(12), 0, 0, 0) })
+                    setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL))
+                }, lp(0, WRAP, 1f).apply { setMargins(dp(10), 0, 0, 0) })
                 addView(gear, lp(dp(44), dp(44)))
             },
             lp(MATCH, WRAP).apply { setMargins(dp(4), dp(4), dp(4), dp(14)) }
@@ -116,34 +116,34 @@ class HomeActivity : AppCompatActivity() {
         }
         banner.addView(
             Ikon(this, Ikon.CLAPPER).apply { tint = Color.parseColor("#C9B2FF") },
-            FrameLayout.LayoutParams(dp(110), dp(110), Gravity.END or Gravity.CENTER_VERTICAL).apply { rightMargin = dp(16) }
+            FrameLayout.LayoutParams(dp(84), dp(84), Gravity.END or Gravity.CENTER_VERTICAL).apply { rightMargin = dp(16) }
         )
         val bannerText = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(20), dp(20), dp(20))
+            setPadding(dp(16), dp(16), dp(16), dp(16))
             addView(TextView(this@HomeActivity).apply {
                 text = "Mulai Mengedit\ndengan citcut"
-                textSize = 24f
+                textSize = 19f
                 setTextColor(Color.WHITE)
-                setTypeface(null, Typeface.BOLD)
+                setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL))
             })
             addView(TextView(this@HomeActivity).apply {
                 text = "Buat video luar biasa dengan\nalat profesional."
-                textSize = 13f
+                textSize = 11.5f
                 setTextColor(Color.parseColor("#D3C6FF"))
-                setPadding(0, dp(8), 0, dp(14))
+                setPadding(0, dp(6), 0, dp(12))
             })
             addView(TextView(this@HomeActivity).apply {
                 text = "Pelajari Lebih Lanjut  ›"
-                textSize = 13f
+                textSize = 11.5f
                 setTextColor(Color.WHITE)
                 background = fill("#00000000", 20, "#FFFFFF")
-                setPadding(dp(16), dp(8), dp(16), dp(8))
+                setPadding(dp(14), dp(6), dp(14), dp(6))
                 isClickable = true
                 setOnClickListener { showTutorial() }
             }, lp(WRAP, WRAP))
         }
-        banner.addView(bannerText, FrameLayout.LayoutParams(dp(250), WRAP))
+        banner.addView(bannerText, FrameLayout.LayoutParams(dp(230), WRAP))
         col.addView(banner, lp(MATCH, WRAP))
 
         // ---- Dua tombol besar ----
@@ -154,25 +154,25 @@ class HomeActivity : AppCompatActivity() {
             isClickable = true
             contentDescription = label
             setOnClickListener { onClick() }
-            addView(Ikon(this@HomeActivity, icon), lp(dp(34), dp(34)))
+            addView(Ikon(this@HomeActivity, icon), lp(dp(26), dp(26)))
             addView(TextView(this@HomeActivity).apply {
                 text = label
-                textSize = 16f
+                textSize = 13.5f
                 setTextColor(Color.WHITE)
-                setTypeface(null, Typeface.BOLD)
+                setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL))
                 gravity = Gravity.CENTER
-                setPadding(0, dp(6), 0, 0)
+                setPadding(0, dp(4), 0, 0)
             })
         }
         col.addView(
             LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
-                addView(big(Ikon.PLUS, "Proyek Baru", purple) { askRatio() }, lp(0, dp(92), 1f).apply { setMargins(0, 0, dp(6), 0) })
+                addView(big(Ikon.PLUS, "Proyek Baru", purple) { askRatio() }, lp(0, dp(76), 1f).apply { setMargins(0, 0, dp(6), 0) })
                 addView(big(Ikon.TEMPLATE, "Template", card) {
                     startActivity(Intent(this@HomeActivity, TemplateActivity::class.java))
-                }, lp(0, dp(92), 1f).apply { setMargins(dp(6), 0, 0, 0) })
+                }, lp(0, dp(76), 1f).apply { setMargins(dp(6), 0, 0, 0) })
             },
-            lp(MATCH, WRAP).apply { setMargins(0, dp(14), 0, dp(12)) }
+            lp(MATCH, WRAP).apply { setMargins(0, dp(12), 0, dp(10)) }
         )
 
         // ---- Tiga tombol kecil ----
@@ -182,12 +182,12 @@ class HomeActivity : AppCompatActivity() {
             background = fill(card, 16)
             isClickable = true
             contentDescription = label
-            setPadding(0, dp(12), 0, dp(12))
+            setPadding(0, dp(10), 0, dp(10))
             setOnClickListener { onClick() }
-            addView(Ikon(this@HomeActivity, icon), lp(dp(26), dp(26)))
+            addView(Ikon(this@HomeActivity, icon), lp(dp(20), dp(20)))
             addView(TextView(this@HomeActivity).apply {
                 text = label
-                textSize = 13f
+                textSize = 11f
                 setTextColor(Color.WHITE)
                 gravity = Gravity.CENTER
                 setPadding(0, dp(4), 0, 0)
@@ -213,20 +213,20 @@ class HomeActivity : AppCompatActivity() {
                 gravity = Gravity.CENTER_VERTICAL
                 addView(TextView(this@HomeActivity).apply {
                     text = "Proyek Terbaru"
-                    textSize = 22f
+                    textSize = 17f
                     setTextColor(Color.WHITE)
-                    setTypeface(null, Typeface.BOLD)
+                    setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL))
                 }, lp(0, WRAP, 1f))
                 addView(TextView(this@HomeActivity).apply {
                     text = "Lihat Semua  ›"
-                    textSize = 14f
+                    textSize = 12f
                     setTextColor(Color.parseColor("#9D6BFF"))
                     setPadding(dp(6), dp(8), 0, dp(8))
                     isClickable = true
                     setOnClickListener { startActivity(Intent(this@HomeActivity, ProjectsActivity::class.java)) }
                 })
             },
-            lp(MATCH, WRAP).apply { setMargins(dp(2), dp(22), 0, dp(6)) }
+            lp(MATCH, WRAP).apply { setMargins(dp(2), dp(18), 0, dp(4)) }
         )
         recentBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         col.addView(recentBox, lp(MATCH, WRAP))
@@ -286,22 +286,22 @@ class HomeActivity : AppCompatActivity() {
                 orientation = LinearLayout.VERTICAL
                 addView(TextView(this@HomeActivity).apply {
                     text = j.optString("name", "").ifBlank { "Proyek tanpa nama" }
-                    textSize = 16f
+                    textSize = 14f
                     setTextColor(Color.WHITE)
-                    setTypeface(null, Typeface.BOLD)
+                    setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL))
                     maxLines = 1
                     ellipsize = android.text.TextUtils.TruncateAt.END
                 })
                 addView(TextView(this@HomeActivity).apply {
                     text = "Terakhir dibuka: " + fmtDate.format(java.util.Date(j.optLong("updatedAt", 0L)))
-                    textSize = 12f
+                    textSize = 11f
                     setTextColor(Color.parseColor("#8A93B0"))
                     setPadding(0, dp(3), 0, 0)
                 })
                 val done = j.optBoolean("done", false)
                 addView(TextView(this@HomeActivity).apply {
                     text = if (done) "Selesai" else "Belum selesai"
-                    textSize = 12f
+                    textSize = 11f
                     setTextColor(Color.parseColor(if (done) "#34C759" else "#FFB020"))
                     setPadding(0, dp(2), 0, 0)
                 })
@@ -334,7 +334,7 @@ class HomeActivity : AppCompatActivity() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(0, dp(10), 0, dp(10))
-                addView(thumb, lp(dp(92), dp(62)))
+                addView(thumb, lp(dp(84), dp(56)))
                 addView(info, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(dp(14), 0, dp(8), 0) })
                 addView(more, lp(dp(40), dp(40)))
                 isClickable = true

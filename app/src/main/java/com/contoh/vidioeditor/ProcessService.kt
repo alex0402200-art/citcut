@@ -49,6 +49,7 @@ import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
+import androidx.media3.transformer.InAppMuxer
 import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
 import androidx.media3.transformer.VideoEncoderSettings
@@ -354,6 +355,19 @@ class ProcessService : Service() {
         sp.edit().putStringSet("done_$pid", set).putString("sig_$pid", sig).apply()
     }
 
+    private fun chain(e: Throwable): String {
+        val sb = StringBuilder()
+        var c: Throwable? = e.cause
+        var n = 0
+        while (c != null && n < 4) {
+            if (sb.isNotEmpty()) sb.append(" <- ")
+            sb.append(c.javaClass.simpleName).append(": ").append(c.message)
+            c = c.cause
+            n++
+        }
+        return sb.toString()
+    }
+
     private fun next() {
         // lewati episode yang sudah tersimpan pada percobaan sebelumnya
         while (idx < parts.size && (startNo + idx) in skip) {
@@ -391,7 +405,7 @@ class ProcessService : Service() {
                 VideoEncoderSettings.Builder().setBitrate(bitrate).build()
             ).build()
 
-        val t = Transformer.Builder(this)
+        val tb = Transformer.Builder(this)
             .setEncoderFactory(enc)
             // HP lambat / hemat daya bisa lama tidak menghasilkan data; jangan dianggap macet sebelum 4 menit
             .setMaxDelayBetweenMuxerSamplesMs(240_000L)
@@ -437,11 +451,14 @@ class ProcessService : Service() {
                         return
                     }
                     val sisa = try { android.os.StatFs(cacheDir.absolutePath).availableBytes / 1048576L } catch (_: Throwable) { -1L }
-                    errorMsg = "Gagal di episode $no: ${e.errorCodeName} - ${e.message} (potongan ${clips.size}, penyimpanan kosong ${sisa} MB, penyebab: ${e.cause?.javaClass?.simpleName}: ${e.cause?.message})"
+                    errorMsg = "Gagal di episode $no: ${e.errorCodeName} - ${e.message} (potongan ${clips.size}, penyimpanan kosong ${sisa} MB, penyebab: ${chain(e)})"
                     renderDone = true
                     checkDone()
                 }
-            }).build()
+            })
+        // percobaan ulang memakai penulis MP4 bawaan Media3 (bukan MediaMuxer milik HP) kalau yang pertama gagal menulis
+        if (retry >= 1) tb.setMuxerFactory(InAppMuxer.Factory.Builder().build())
+        val t = tb.build()
         transformer = t
         if (comp != null) t.start(comp, out.absolutePath) else t.start(items[0], out.absolutePath)
     }
