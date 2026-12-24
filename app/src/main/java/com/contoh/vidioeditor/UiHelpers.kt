@@ -63,11 +63,11 @@ import java.io.FileOutputStream
 
 internal fun MainActivity.barButton(row: LinearLayout, type: Int, tip: String, wDp: Int = 0, onClick: (View) -> Unit): Ikon {
     val ic = Ikon(this, type)
-    ic.glyphDp = 24f
+    ic.glyphDp = 19f
     ic.tooltipText = tip
     ic.contentDescription = tip
     ic.setOnClickListener { onClick(ic) }
-    if (wDp > 0) row.addView(ic, lp(dp(wDp), dp(52))) else row.addView(ic, lp(0, dp(52), 1f))
+    if (wDp > 0) row.addView(ic, lp(dp(wDp), dp(48))) else row.addView(ic, lp(0, dp(48), 1f))
     return ic
 }
 
@@ -199,7 +199,7 @@ internal fun MainActivity.shape(hex: String, r: Int) = GradientDrawable().apply 
 }
 
 internal fun MainActivity.icon(type: Int, tip: String, onClick: () -> Unit) = Ikon(this, type).apply {
-    glyphDp = 24f
+    glyphDp = 19f
     tooltipText = tip
     contentDescription = tip
     setOnClickListener { onClick() }
@@ -208,14 +208,14 @@ internal fun MainActivity.icon(type: Int, tip: String, onClick: () -> Unit) = Ik
 /** Tombol toolbar: ikon + tulisan di bawahnya. */
 internal fun MainActivity.tool(type: Int, label: String, onClick: () -> Unit): Pair<LinearLayout, Ikon> {
     val ic = Ikon(this, type)
-    ic.glyphDp = 24f
+    ic.glyphDp = 19f
     val box = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER
         isClickable = true
         contentDescription = label
         setOnClickListener { onClick() }
-        addView(ic, LinearLayout.LayoutParams(dp(46), dp(36)))
+        addView(ic, LinearLayout.LayoutParams(dp(58), dp(32)))
         addView(
             TextView(self).apply {
                 text = label
@@ -327,7 +327,7 @@ internal fun MainActivity.showRow(row: LinearLayout, show: Boolean) {
 
 /** Tombol kembali sempit dengan garis pemisah, di ujung kiri toolbar. */
 internal fun MainActivity.addBack(row: LinearLayout, onClick: () -> Unit) {
-    row.addView(icon(Ikon.CHEVRON_LEFT, "Kembali", onClick).also { it.glyphDp = 22f }, lp(dp(44), dp(52)))
+    row.addView(icon(Ikon.CHEVRON_LEFT, "Kembali", onClick).also { it.glyphDp = 17f }, lp(dp(40), dp(48)))
     row.addView(View(this).apply { setBackgroundColor(Color.parseColor("#47474A")) }, lp(dp(1), dp(32)).apply {
         setMargins(0, 0, dp(4), 0)
     })

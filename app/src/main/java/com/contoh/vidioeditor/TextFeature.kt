@@ -100,7 +100,7 @@ internal fun MainActivity.openKeyboard(o: OverlayItem) {
         }
     })
     val ok = Ikon(this, Ikon.CHECK)
-    ok.glyphDp = 24f
+    ok.glyphDp = 19f
     ok.tint = cyan
     ok.contentDescription = "Selesai mengetik"
     ok.setOnClickListener { d.dismiss() }

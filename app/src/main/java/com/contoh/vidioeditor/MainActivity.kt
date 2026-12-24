@@ -541,7 +541,7 @@ class MainActivity : AppCompatActivity() {
             textSize = 13f
             setTextColor(Color.parseColor("#C8D0D8"))
         }
-        icPlay = icon(Ikon.PLAY, "Putar") { togglePlay() }.also { it.glyphDp = 20f }
+        icPlay = icon(Ikon.PLAY, "Putar") { togglePlay() }.also { it.glyphDp = 18f }
         infoText = TextView(this).apply {
             textSize = 11f
             gravity = Gravity.CENTER
@@ -862,8 +862,8 @@ class MainActivity : AppCompatActivity() {
         fitButton("Custom…") { if (!ratioLocked()) askCustomRatio() }
         val cropTitle = TextView(this).apply {
             text = "Crop"
-            textSize = 16f
-            setTypeface(null, Typeface.BOLD)
+            textSize = 14f
+            setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL))
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
         }
