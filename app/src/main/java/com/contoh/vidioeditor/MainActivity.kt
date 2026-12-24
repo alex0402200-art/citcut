@@ -210,6 +210,13 @@ class MainActivity : AppCompatActivity() {
 
     // ---------- Pemilih file ----------
 
+    internal var galleryAfterPerm: ((Boolean) -> Unit)? = null
+    internal val askMediaPerm = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
+        val cb = galleryAfterPerm
+        galleryAfterPerm = null
+        cb?.invoke(r.values.any { it })
+    }
+
     // boleh memilih beberapa video sekaligus: yang pertama jadi klip utama, sisanya ditambahkan berurutan
     internal val pickVideo = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { list ->
         if (!list.isNullOrEmpty()) {
@@ -232,7 +239,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     internal val pickImage = registerForActivityResult(ActivityResultContracts.OpenDocument()) { u ->
-        if (u != null) {
+        if (u != null) onImageUri(u)
+    }
+
+    internal fun onImageUri(u: Uri) {
             keep(u)
             val bmp = loadBitmap(u)
             val tgt = pendingReplace
@@ -260,10 +270,12 @@ class MainActivity : AppCompatActivity() {
                 autoSaveNow()
             }
         }
-    }
 
     internal val pickOverlayVideo = registerForActivityResult(ActivityResultContracts.OpenDocument()) { u ->
-        if (u != null) {
+        if (u != null) onOverlayVideoUri(u)
+    }
+
+    internal fun onOverlayVideoUri(u: Uri) {
             keep(u)
             val fr = videoFirstFrame(u)
             val tgt = pendingReplace
@@ -294,7 +306,6 @@ class MainActivity : AppCompatActivity() {
                 autoSaveNow()
             }
         }
-    }
 
     internal val pickTemplate = registerForActivityResult(ActivityResultContracts.OpenDocument()) { u ->
         if (u != null) {

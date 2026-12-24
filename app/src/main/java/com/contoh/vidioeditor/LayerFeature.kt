@@ -171,13 +171,9 @@ internal fun MainActivity.hintAddVideo() {
 /** Tombol + di garis waktu: tempat memasukkan media. */
 /** Tombol + di garis waktu: hanya menambah video utama. */
 internal fun MainActivity.addMedia() {
-    if (videoUri == null) {
-        pickVideo.launch(arrayOf("video/*"))
-        return
-    }
-    pauseIfPlaying()
     if (exporting) return
-    pickAppend.launch(arrayOf("video/*"))
+    pauseIfPlaying()
+    openGallery(false) { picks -> addMainPicks(picks) }
 }
 
 /** Menambah klip di belakang. Tidak ada file yang digabung, hanya daftar klip yang bertambah. */
@@ -452,6 +448,13 @@ internal fun MainActivity.refreshOverlayBtn() {
 }
 
 internal fun MainActivity.openOverlay() {
+    if (exporting) return
+    pauseIfPlaying()
+    openGallery(true) { picks -> addOverlayPicks(picks) }
+}
+
+/** Panel lama (daftar overlay aktif). Tidak dipakai lagi dari tombol Overlay. */
+internal fun MainActivity.openOverlayOld() {
     val c = this
     val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
     val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
@@ -506,7 +509,7 @@ internal fun MainActivity.openOverlay() {
                 updateInfo()
                 autoSaveNow()
                 holder[0]?.dismiss()
-                openOverlay()
+                openOverlayOld()
             }),
             lp(MATCH, WRAP).apply { setMargins(0, dp(4), 0, dp(4)) }
         )
