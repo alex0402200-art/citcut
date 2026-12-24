@@ -671,16 +671,16 @@ class MainActivity : AppCompatActivity() {
                 marginEnd = dp(8)
             })
         }
-        fun main(v: View) = bottomMain.addView(v, lp(dp(68), WRAP))
+        fun main(v: View) = bottomMain.addView(v, lp(dp(58), WRAP))
         main(autocutTool.first)
         main(tool(Ikon.CUT, "Edit") { selectSegmentHere() }.first)
+        main(ovBtn)
         main(tool(Ikon.TEXT, "Teks") { addFreeText() }.first)
         main(tool(Ikon.MUSIC, "Musik") {
             pendingReplaceAudio = null
             pickMusic.launch(arrayOf("audio/*"))
         }.first)
         main(tool(Ikon.MIC, "Rekam") { openRecorder(null) }.first)
-        main(ovBtn)
         root.addView(scrollRow(bottomMain), lp(MATCH, WRAP))
 
         // ---- Toolbar lapisan terpilih (teks, gambar, video tempelan) ----
