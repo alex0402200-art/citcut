@@ -662,7 +662,6 @@ class MainActivity : AppCompatActivity() {
             visibility = View.GONE
         }
         ovBtn = FrameLayout(this).apply {
-            visibility = View.GONE
             addView(
                 tool(Ikon.LAYERS, "Overlay") { openOverlay() }.first,
                 FrameLayout.LayoutParams(MATCH, WRAP, Gravity.CENTER)

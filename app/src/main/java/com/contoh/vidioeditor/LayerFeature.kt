@@ -440,7 +440,7 @@ internal fun MainActivity.splitLayer(o: OverlayItem) {
 /** Ikon Overlay hanya tampil setelah ada media utama. */
 internal fun MainActivity.refreshOverlayBtn() {
     if (!ovBtnReady || !layerReady) return
-    ovBtn.visibility = if (videoUri != null) View.VISIBLE else View.GONE
+    ovBtn.visibility = View.VISIBLE
     val n = layer.items.count { it.kind == 0 || it.kind == 3 }
     ovBadge.text = n.toString()
     ovBadge.visibility = if (n > 0) View.VISIBLE else View.GONE
@@ -449,6 +449,10 @@ internal fun MainActivity.refreshOverlayBtn() {
 
 internal fun MainActivity.openOverlay() {
     if (exporting) return
+    if (videoUri == null) {
+        Toast.makeText(this, "Tambah video utama dulu dengan tombol +", Toast.LENGTH_SHORT).show()
+        return
+    }
     pauseIfPlaying()
     openGallery(true) { picks -> addOverlayPicks(picks) }
 }
