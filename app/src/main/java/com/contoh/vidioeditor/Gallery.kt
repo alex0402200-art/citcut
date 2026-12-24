@@ -480,8 +480,8 @@ private fun MainActivity.stillClip(p: GalleryPick, durMs: Long, done: (Uri?) -> 
             .setFrameRate(30)
             .setEffects(Effects(emptyList(), listOf(Presentation.createForWidthAndHeight(w, h, Presentation.LAYOUT_SCALE_TO_FIT))))
             .build()
-        val seq = EditedMediaItemSequence.Builder(item).experimentalSetForceAudioTrack(true).build()
-        val comp = Composition.Builder(seq).build()
+        val seq = EditedMediaItemSequence.Builder(item).build()
+        val comp = Composition.Builder(seq).experimentalSetForceAudioTrack(true).build()
         val t = Transformer.Builder(this)
             .setVideoMimeType(MimeTypes.VIDEO_H264)
             .addListener(object : Transformer.Listener {
