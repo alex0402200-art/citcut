@@ -183,7 +183,101 @@ class TrimBar(ctx: Context) : View(ctx) {
     private val laneStartM = 5
     private val laneEndM = 6
     private val scrollM = 7
+    private val reorderM = 8
     private var mode = noneM
+
+    /** Tahan klip lalu seret ke klip lain: (dari, ke) memakai nomor klip berkas, mulai 0. */
+    var onReorder: ((Int, Int) -> Unit)? = null
+    private var reorderFrom = -1
+    private var dragX = 0f
+
+    private fun clipIndexAt(t: Long): Int {
+        val st = clipStarts
+        var ci = 0
+        for (k in st.indices) if (st[k] <= t) ci = k
+        return ci
+    }
+
+    /** Rentang x klip berkas ke-[ci] di layar (hanya bagian yang dipakai), atau null. */
+    private fun clipExtent(ci: Int): FloatArray? {
+        val st = clipStarts
+        if (ci !in st.indices) return null
+        val lo = st[ci]
+        val hi = if (ci + 1 < st.size) st[ci + 1] else durationMs
+        var a = Float.MAX_VALUE
+        var b = -Float.MAX_VALUE
+        for (sg in segs) {
+            if (sg[1] > lo && sg[0] < hi) {
+                a = minOf(a, vx(maxOf(sg[0], lo)))
+                b = maxOf(b, vx(minOf(sg[1], hi)))
+            }
+        }
+        return if (a <= b) floatArrayOf(a, b) else null
+    }
+
+    private val longPressRun = Runnable {
+        if (mode == panM && !moved && !pinching && clipStarts.size > 1) {
+            val ci = clipIndexAt(timeAt(downX))
+            if (clipExtent(ci) != null) {
+                reorderFrom = ci
+                dragX = downX
+                mode = reorderM
+                performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                postOnAnimation(autoRun)
+                invalidate()
+            }
+        }
+    }
+
+    // saat menyeret dekat tepi layar, garis waktu ikut bergulir
+    private val autoRun: Runnable = object : Runnable {
+        override fun run() {
+            if (mode != reorderM) return
+            val edge = 44f * dp
+            val dir = when {
+                dragX < edge -> -1
+                dragX > width - edge -> 1
+                else -> 0
+            }
+            if (dir != 0) {
+                val d = dOf(positionMs) + (dir * 12f * dp / pps * 1000f).toLong()
+                positionMs = uOf(d.coerceIn(0L, totalD()))
+                onSeek?.invoke(positionMs)
+                invalidate()
+            }
+            postOnAnimation(this)
+        }
+    }
+
+    private fun drawReorder(c: Canvas) {
+        val top = rulerH
+        val bot = rulerH + trackH
+        clipExtent(reorderFrom)?.let { e ->
+            paint.style = Paint.Style.FILL
+            paint.color = Color.argb(140, 0, 0, 0)
+            c.drawRect(e[0], top, e[1], bot, paint)
+        }
+        val tgt = clipIndexAt(timeAt(dragX))
+        if (tgt != reorderFrom) {
+            clipExtent(tgt)?.let { e ->
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = 2.5f * dp
+                paint.color = Color.parseColor("#00C2FF")
+                c.drawRect(e[0], top, e[1], bot, paint)
+                paint.style = Paint.Style.FILL
+            }
+        }
+        val w = 70f * dp
+        val r = RectF(dragX - w / 2f, top + 4f * dp, dragX + w / 2f, bot - 4f * dp)
+        paint.style = Paint.Style.FILL
+        paint.color = Color.argb(225, 0, 194, 255)
+        c.drawRoundRect(r, 8f * dp, 8f * dp, paint)
+        paint.color = Color.BLACK
+        paint.textSize = 12f * dp
+        paint.textAlign = Paint.Align.CENTER
+        c.drawText("Klip ${reorderFrom + 1}", r.centerX(), r.centerY() + 4f * dp, paint)
+        paint.textAlign = Paint.Align.LEFT
+    }
     private var downX = 0f
     private var startPos = 0L
     private var startD = 0L
@@ -609,6 +703,8 @@ class TrimBar(ctx: Context) : View(ctx) {
         }
         c.restore()
 
+        if (mode == reorderM) drawReorder(c)
+
         // garis putih posisi, tetap di tengah
         val px = w / 2f
         paint.style = Paint.Style.FILL
@@ -630,6 +726,7 @@ class TrimBar(ctx: Context) : View(ctx) {
         scaler.onTouchEvent(e)
         if (scaler.isInProgress || e.pointerCount > 1) {
             pinching = true
+            removeCallbacks(longPressRun)
             mode = noneM
             parent?.requestDisallowInterceptTouchEvent(true)
             return true
@@ -666,6 +763,10 @@ class TrimBar(ctx: Context) : View(ctx) {
                         trimOrig = sg[1]
                         onTrimStart?.invoke()
                     }
+                }
+                removeCallbacks(longPressRun)
+                if (mode == panM && e.y >= rulerH && e.y <= rulerH + trackH && clipStarts.size > 1) {
+                    postDelayed(longPressRun, 450L)
                 }
                 // jalur yang sudah dipilih bisa digeser dan ditarik ujungnya
                 downY = e.y
@@ -738,8 +839,15 @@ class TrimBar(ctx: Context) : View(ctx) {
                             onTrackMove?.invoke(selTrack, ns)
                         }
                     }
+                    reorderM -> {
+                        dragX = e.x
+                        invalidate()
+                    }
                     panM -> {
-                        if (!moved && abs(e.x - downX) > slop) moved = true
+                        if (!moved && abs(e.x - downX) > slop) {
+                            moved = true
+                            removeCallbacks(longPressRun)
+                        }
                         if (moved) {
                             positionMs = uOf((startD - (e.x - downX) / pps * 1000f).toLong().coerceIn(0L, totalD()))
                             onSeek?.invoke(positionMs)
@@ -754,8 +862,15 @@ class TrimBar(ctx: Context) : View(ctx) {
                 val m = mode
                 pinching = false
                 mode = noneM
+                removeCallbacks(longPressRun)
                 parent?.requestDisallowInterceptTouchEvent(false)
-                if (m == startM || m == endM) {
+                if (m == reorderM) {
+                    val to = clipIndexAt(timeAt(e.x))
+                    val from = reorderFrom
+                    reorderFrom = -1
+                    invalidate()
+                    if (e.actionMasked == MotionEvent.ACTION_UP && from >= 0 && to != from) onReorder?.invoke(from, to)
+                } else if (m == startM || m == endM) {
                     onTrimEnd?.invoke()
                 } else if (m == moveM || m == laneStartM || m == laneEndM) {
                     if (moved) onTrackDragEnd?.invoke()

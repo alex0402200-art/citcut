@@ -24,10 +24,26 @@ internal fun MainActivity.showClipOrder() {
 
 /** Menukar klip yang ada di garis putih dengan tetangganya. Semua waktu (bagian, lapisan, audio) ikut dipetakan. */
 internal fun MainActivity.moveClip(dir: Int) {
+    val p = trim.positionMs
+    moveClipAt(clipAt(p), dir, p)
+}
+
+/** Memindahkan klip berkas nomor [from] ke nomor [to] (ditahan lalu diseret di garis waktu). */
+internal fun MainActivity.moveClipTo(from: Int, to: Int) {
+    if (clips.size < 2 || exporting) return
+    if (from !in clips.indices || to !in clips.indices || from == to) return
+    pauseIfPlaying()
+    val dir = if (to > from) 1 else -1
+    var k = from
+    while (k != to) {
+        moveClipAt(k, dir, clipStarts()[k])
+        k += dir
+    }
+}
+
+private fun MainActivity.moveClipAt(k: Int, dir: Int, p: Long) {
     if (clips.size < 2 || exporting) return
     pauseIfPlaying()
-    val p = trim.positionMs
-    val k = clipAt(p)
     val j = k + dir
     if (j !in clips.indices) {
         Toast.makeText(this, "Sudah di ujung", Toast.LENGTH_SHORT).show()

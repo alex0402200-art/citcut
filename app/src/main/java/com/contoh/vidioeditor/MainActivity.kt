@@ -618,6 +618,7 @@ class MainActivity : AppCompatActivity() {
             seekTo(if (which == 1) s0 else e0)
             updateInfo()
         }
+        trim.onReorder = { from, to -> moveClipTo(from, to) }
         trim.onTrimEnd = {
             seekTo(trim.positionMs)
             showPos(trim.positionMs)
@@ -811,7 +812,6 @@ class MainActivity : AppCompatActivity() {
             addBack(this) { clearSelection() }
             addView(tool(Ikon.CUT, "Potong") { splitHere() }.first, lp(0, WRAP, 1f))
             addView(tool(Ikon.SPEED, "Kecepatan") { showSpeed(bottomClip) }.first, lp(0, WRAP, 1f))
-            addView(tool(Ikon.E_LEFT, "Urutan") { showClipOrder() }.first, lp(0, WRAP, 1f))
             addView(tCrop.first, lp(0, WRAP, 1f))
             addView(tFilter.first, lp(0, WRAP, 1f))
             addView(tVol.first, lp(0, WRAP, 1f))
