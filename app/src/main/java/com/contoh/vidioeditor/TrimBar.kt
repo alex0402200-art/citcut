@@ -186,38 +186,36 @@ class TrimBar(ctx: Context) : View(ctx) {
     private val reorderM = 8
     private var mode = noneM
 
-    /** Tahan klip lalu seret ke klip lain: (dari, ke) memakai nomor klip berkas, mulai 0. */
+    /** Tahan klip lalu seret ke klip lain: (dari, ke) memakai nomor bagian, mulai 0. */
     var onReorder: ((Int, Int) -> Unit)? = null
     private var reorderFrom = -1
     private var dragX = 0f
 
-    private fun clipIndexAt(t: Long): Int {
-        val st = clipStarts
-        var ci = 0
-        for (k in st.indices) if (st[k] <= t) ci = k
-        return ci
-    }
-
-    /** Rentang x klip berkas ke-[ci] di layar (hanya bagian yang dipakai), atau null. */
-    private fun clipExtent(ci: Int): FloatArray? {
-        val st = clipStarts
-        if (ci !in st.indices) return null
-        val lo = st[ci]
-        val hi = if (ci + 1 < st.size) st[ci + 1] else durationMs
-        var a = Float.MAX_VALUE
-        var b = -Float.MAX_VALUE
-        for (sg in segs) {
-            if (sg[1] > lo && sg[0] < hi) {
-                a = minOf(a, vx(maxOf(sg[0], lo)))
-                b = maxOf(b, vx(minOf(sg[1], hi)))
+    /** Bagian (potongan) yang ada di posisi layar [x]; kalau di celah, yang terdekat. */
+    private fun segIndexAtX(x: Float): Int {
+        if (segs.isEmpty()) return -1
+        var best = 0
+        var bd = Float.MAX_VALUE
+        for ((i, sg) in segs.withIndex()) {
+            val l = vx(sg[0])
+            val r = vx(sg[1])
+            val d = if (x < l) l - x else if (x > r) x - r else 0f
+            if (d < bd) {
+                bd = d
+                best = i
             }
         }
-        return if (a <= b) floatArrayOf(a, b) else null
+        return best
+    }
+
+    private fun clipExtent(i: Int): FloatArray? {
+        if (i !in segs.indices) return null
+        return floatArrayOf(vx(segs[i][0]), vx(segs[i][1]))
     }
 
     private val longPressRun = Runnable {
-        if (mode == panM && !moved && !pinching && clipStarts.size > 1) {
-            val ci = clipIndexAt(timeAt(downX))
+        if (mode == panM && !moved && !pinching && segs.size > 1) {
+            val ci = segIndexAtX(downX)
             if (clipExtent(ci) != null) {
                 reorderFrom = ci
                 dragX = downX
@@ -257,7 +255,7 @@ class TrimBar(ctx: Context) : View(ctx) {
             paint.color = Color.argb(140, 0, 0, 0)
             c.drawRect(e[0], top, e[1], bot, paint)
         }
-        val tgt = clipIndexAt(timeAt(dragX))
+        val tgt = segIndexAtX(dragX)
         if (tgt != reorderFrom) {
             clipExtent(tgt)?.let { e ->
                 paint.style = Paint.Style.STROKE
@@ -275,7 +273,7 @@ class TrimBar(ctx: Context) : View(ctx) {
         paint.color = Color.BLACK
         paint.textSize = 12f * dp
         paint.textAlign = Paint.Align.CENTER
-        c.drawText("Klip ${reorderFrom + 1}", r.centerX(), r.centerY() + 4f * dp, paint)
+        c.drawText("Bagian ${reorderFrom + 1}", r.centerX(), r.centerY() + 4f * dp, paint)
         paint.textAlign = Paint.Align.LEFT
     }
     private var downX = 0f
@@ -765,7 +763,7 @@ class TrimBar(ctx: Context) : View(ctx) {
                     }
                 }
                 removeCallbacks(longPressRun)
-                if (mode == panM && e.y >= rulerH && e.y <= rulerH + trackH && clipStarts.size > 1) {
+                if (mode == panM && e.y >= rulerH && e.y <= rulerH + trackH && segs.size > 1) {
                     postDelayed(longPressRun, 450L)
                 }
                 // jalur yang sudah dipilih bisa digeser dan ditarik ujungnya
@@ -865,7 +863,7 @@ class TrimBar(ctx: Context) : View(ctx) {
                 removeCallbacks(longPressRun)
                 parent?.requestDisallowInterceptTouchEvent(false)
                 if (m == reorderM) {
-                    val to = clipIndexAt(timeAt(e.x))
+                    val to = segIndexAtX(e.x)
                     val from = reorderFrom
                     reorderFrom = -1
                     invalidate()

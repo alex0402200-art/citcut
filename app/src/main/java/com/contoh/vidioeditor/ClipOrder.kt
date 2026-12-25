@@ -150,3 +150,118 @@ internal fun MainActivity.clearMedia() {
     nameText.text = "citcut"
     Toast.makeText(this, "Proyek dikosongkan. Tekan + untuk memilih video", Toast.LENGTH_SHORT).show()
 }
+
+/**
+ * Memindah satu bagian (potongan) ke posisi bagian lain. Klip yang punya beberapa bagian dipecah dulu
+ * menjadi klip-klip terpisah (satu per bagian, tetap memakai berkas yang sama), lalu klipnya ditukar.
+ */
+internal fun MainActivity.moveSegTo(from: Int, to: Int) {
+    if (exporting || from == to || from !in segs.indices || to !in segs.indices) return
+    pauseIfPlaying()
+    val fc = clipAt(segs[from][0])
+    val tc = clipAt(segs[to][0])
+    // yang indeksnya lebih besar dulu supaya nomor klip yang lebih kecil tidak bergeser
+    explodeClip(maxOf(fc, tc))
+    if (fc != tc) explodeClip(minOf(fc, tc))
+    moveClipTo(clipAt(segs[from][0]), clipAt(segs[to][0]))
+}
+
+/** Satu klip berisi beberapa bagian dijadikan beberapa klip: tiap bagian punya salinan klip sendiri. */
+private fun MainActivity.explodeClip(k: Int) {
+    if (k !in clips.indices) return
+    val st = clipStart(k)
+    val d = clips[k].dur
+    val en = st + d
+    // bagian yang melintasi batas klip dipecah dulu
+    val pieces = ArrayList<LongArray>()
+    for (sg in segs) {
+        var a = sg[0]
+        var code = AudioPlan.trCode(sg)
+        val sp = AudioPlan.speedPct(sg)
+        for (c in longArrayOf(st, en)) {
+            if (c > a && c < sg[1]) {
+                pieces.add(longArrayOf(a, c, sp, code))
+                code = 0L
+                a = c
+            }
+        }
+        pieces.add(longArrayOf(a, sg[1], sp, code))
+    }
+    val inside = pieces.filter { it[0] >= st && it[1] <= en }
+    val m = inside.size
+    if (m <= 1) return
+    val extra = (m - 1) * d
+
+    // indeks bagian di dalam klip ini, urut
+    val idxIn = pieces.indices.filter { pieces[it][0] >= st && pieces[it][1] <= en }
+    fun pieceOf(i: Int) = idxIn.indexOf(i)
+
+    val mapped = ArrayList<LongArray>()
+    for ((i, p) in pieces.withIndex()) {
+        when {
+            p[1] <= st -> mapped.add(p)
+            p[0] >= en -> mapped.add(longArrayOf(p[0] + extra, p[1] + extra, p[2], p[3]))
+            else -> {
+                val n = pieceOf(i)
+                val ns = st + n * d
+                mapped.add(longArrayOf(ns + (p[0] - st), ns + (p[1] - st), p[2], p[3]))
+            }
+        }
+    }
+
+    // awal: potongan pertama yang berakhir sesudah t; akhir: potongan terakhir yang mulai sebelum t
+    fun fs(t: Long): Long = when {
+        t < st -> t
+        t >= en -> t + extra
+        else -> {
+            var r = st + (m - 1) * d + (t - st)
+            for ((n, ix) in idxIn.withIndex()) {
+                val p = pieces[ix]
+                if (t < p[1]) {
+                    r = st + n * d + (maxOf(t, p[0]) - st)
+                    break
+                }
+            }
+            r
+        }
+    }
+    fun fe(t: Long): Long = when {
+        t <= st -> t
+        t >= en -> t + extra
+        else -> {
+            var r = st + (t - st)
+            for ((n, ix) in idxIn.withIndex().reversed()) {
+                val p = pieces[ix]
+                if (t > p[0]) {
+                    r = st + n * d + (minOf(t, p[1]) - st)
+                    break
+                }
+            }
+            r
+        }
+    }
+
+    history.clear()
+    redoStack.clear()
+    refreshUndo()
+    segs.clear()
+    segs.addAll(mapped.sortedBy { it[0] })
+    for (o in layer.items) {
+        o.startMs = fs(o.startMs)
+        if (o.endMs > 0L) o.endMs = fe(o.endMs)
+    }
+    for (a in audios) {
+        a.startMs = fs(a.startMs)
+        if (a.endMs > 0L) a.endMs = fe(a.endMs)
+    }
+    val u = clips[k].uri
+    for (n in 1 until m) clips.add(k + n, EditClip(u, d))
+    durMs = totalDur()
+    trim.durationMs = durMs
+    videoUri = clips[0].uri
+    trim.setSource(this, clips.map { it.uri })
+    trim.setClipStarts(clipStarts())
+    selSeg = -1
+    syncSegs()
+    saveProject()
+}

@@ -618,7 +618,7 @@ class MainActivity : AppCompatActivity() {
             seekTo(if (which == 1) s0 else e0)
             updateInfo()
         }
-        trim.onReorder = { from, to -> moveClipTo(from, to) }
+        trim.onReorder = { from, to -> moveSegTo(from, to) }
         trim.onTrimEnd = {
             seekTo(trim.positionMs)
             showPos(trim.positionMs)

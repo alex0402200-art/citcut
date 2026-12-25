@@ -368,7 +368,7 @@ class HomeActivity : AppCompatActivity() {
             .setTitle("Tips & Trik")
             .setMessage(
                 "• Tombol bulat di antara dua potongan untuk memilih transisi.\n\n" +
-                    "• Menu Urutan untuk menukar urutan klip.\n\n" +
+                    "• Tahan klip lalu seret untuk menukar urutan.\n\n" +
                     "• Autocut memotong video panjang jadi beberapa episode.\n\n" +
                     "• HP lama: kualitas 720p lebih cepat diekspor."
             )
